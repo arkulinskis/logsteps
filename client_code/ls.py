@@ -140,7 +140,11 @@ def _bridge(kind, payload_json):
     try:
         if kind == "call":
             call = anvil.server.call_s if p.get("quiet") else anvil.server.call
-            return json.dumps({"result": call(p["fn"], *(p.get("args") or []))})
+            res = call(p["fn"], *(p.get("args") or []))
+            if isinstance(res, dict) and res.get("locked"):   # lifetime access (Scans.scan_locked): show the offer
+                from . import lifetime
+                lifetime.offer(res.get("feature"))
+            return json.dumps({"result": res})
         return json.dumps({"error": "Unknown request: %s" % kind})
     except Exception as e:
         kind_of = type(e).__name__  # (some of Anvil's exception classes aren't in the validator's stubs)

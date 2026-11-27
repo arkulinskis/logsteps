@@ -91,6 +91,7 @@ author), `uploads` (parts: "u:<user>:<kind>:<rand>" from the browser, "st:<token
 
 ## Recipes
 
+- **Gate a paid feature ($34 lifetime, branch `lifetime-34` until merged):** client `from ... import lifetime` + `if not lifetime.gate("Feature"): return`; server `from . import Lifetime` + `if not Lifetime.unlocked(me): return C.fail(Lifetime.LOCKED_MESSAGE)`; a reply with `locked=True` makes the ls.py bridge show the offer; caps in `server_code/lifetime_config.py` (`station_scans`, see `Scans.scan_allowed`). Free until the App Secret `stripe_secret_key` is set.
 - **New page / server function / table:** template-forms recipes (public callables in `PUBLIC` in test_server.py;
   ownership checks; `C.ok` / `C.fail`). Add the address to tools/ui/smoke.js. Personal data -> the legal kit.
 - **Coordinates:** metres, Y up, floor at y = 0, room centred. The station (tidy), the import (normalise in Capture)

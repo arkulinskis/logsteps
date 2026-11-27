@@ -3,7 +3,7 @@ from anvil import *
 from anvil.js import window
 
 from ._anvil_designer import ScanTemplate
-from ... import ls, router, state
+from ... import lifetime, ls, router, state
 
 STEPS = [("upload", "Frames uploaded"), ("clock", "In the queue"), ("cpu", "Reconstructing with lingbot-map"),
          ("layers", "Cleaning up and building the surface"), ("cube", "Ready to explore")]
@@ -533,14 +533,20 @@ class Scan(ScanTemplate):
     # ---- downloads, notes
     @handle("dl_cloud", "click")
     def dl_cloud_click(self, **event_args):
+        if not lifetime.gate("Downloads"):
+            return
         self.viewer.download("cloud")
 
     @handle("dl_mesh", "click")
     def dl_mesh_click(self, **event_args):
+        if not lifetime.gate("Downloads"):
+            return
         self.viewer.download("mesh")
 
     @handle("dl_glb", "click")
     def dl_glb_click(self, **event_args):
+        if not lifetime.gate("Downloads"):
+            return
         self.viewer.download("glb")
 
     @handle("notes_box", "lost_focus")

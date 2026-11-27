@@ -15,6 +15,7 @@ from anvil.tables import app_tables
 
 from . import common as C
 from . import DemoData
+from . import Lifetime
 
 MAX_FRAMES = 600
 MAX_FRAME_BYTES = 700 * 1024
@@ -216,6 +217,36 @@ def poll_scans(ids):
     return {"scans": out, "station": station_state()}
 
 
+# ----------------------------------------------------------------------------------------------- lifetime fair use
+def scan_allowed(me):
+    """Station scans: lifetime buyers get CAPS["station_scans"] a month, free users FREE_CAPS["station_scans"] in all (always True while
+    the lifetime gate is off). Counts the person's camera/video scans that still exist."""
+    if not Lifetime.gate_on():
+        return True
+    mine = [s for s in app_tables.scans.search(owner=me, is_demo=False) if s["source"] in ("capture", "video")]
+    if Lifetime.unlocked(me):
+        now = C.now()
+        mine = [s for s in mine if s["created"] and s["created"].year == now.year and s["created"].month == now.month]
+    return Lifetime.within_cap(me, "station_scans", len(mine))
+
+
+def scan_locked(me):
+    """The failure reply when scan_allowed says no (locked=True makes ls.py show the lifetime offer)."""
+    if Lifetime.unlocked(me):
+        return C.fail("You've used this month's %d scans (fair use). New scans open again on the 1st."
+                      % Lifetime.cfg("CAPS", {}).get("station_scans", 0))
+    r = C.fail("You've used your free scans. " + Lifetime.LOCKED_MESSAGE)
+    r.update(locked=True, feature="Scans on the GPU scan station")
+    return r
+
+
+@anvil.server.callable(require_user=True)
+def scan_quota():
+    """Before a camera or video capture starts: may this person send another scan to the station?"""
+    me = C.require_user()
+    return C.ok() if scan_allowed(me) else scan_locked(me)
+
+
 # ----------------------------------------------------------------------------------------------- capture
 @anvil.server.callable(require_user=True)
 def create_scan(title, room, source="capture", settings=None):
@@ -227,6 +258,8 @@ def create_scan(title, room, source="capture", settings=None):
     quality = settings.get("quality") if settings.get("quality") in QUALITY else "balanced"
     if C.rate_limited("create_scan", 30, 3600):
         return C.fail("That's a lot of scans in one hour. Take a break and try again a bit later.")
+    if not scan_allowed(me):
+        return scan_locked(me)
     stale = [s for s in app_tables.scans.search(owner=me, status="capturing")
              if s["created"] and (C.now() - s["created"]).total_seconds() > 86400]
     for s in stale:  # captures that never finished uploading, a day later
@@ -392,6 +425,8 @@ def reprocess(scan_id, settings=None):
         return C.fail("This scan is already on its way.")
     if not len(app_tables.scan_frames.search(scan=s)):
         return C.fail("The original footage was deleted, so this scan can't be processed again.")
+    if not scan_allowed(me):
+        return scan_locked(me)
     settings = settings if isinstance(settings, dict) else {}
     cur = dict(s["settings"] or {})
     if settings.get("quality") in QUALITY:

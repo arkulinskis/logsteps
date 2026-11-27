@@ -67,6 +67,19 @@ computer with an NVIDIA GPU: install PyTorch with CUDA, `pip install -e ./lingbo
 `python logsteps_station.py --app https://<the app's address> --key <key from Admin → Scan station>`.
 `--fake --once` tests the connection without a GPU.
 
+## Lifetime access ($34)
+
+Off until the App Secret `stripe_secret_key` is set: until then everything is free and nothing shows a price.
+Setup: `APP_MAKER/money/lifetime/STRIPE_SETUP.md`. Shared code: `server_code/Lifetime.py`, `client_code/lifetime.py`,
+`Dialogs/LifetimeOffer`, `Dialogs/LifetimeSales`; this app's wording and caps: `server_code/lifetime_config.py`.
+
+- **Free:** viewing, sharing and remixing rooms, imports (PLY/GLB), and 3 camera/video scans on the station to try.
+- **Lifetime ($34):** station scans with a fair-use cap of 20 a month (`station_scans`), and downloads (.ply / .glb).
+- Server: `Scans.scan_allowed` / `scan_locked` in `create_scan`, `reprocess` and `scan_quota` (the Capture page asks
+  before the walk starts; imports skip it). It counts the scans that still exist, so a deleted scan frees its slot.
+  Downloads are gated on the Scan page only (the files are the same signed links the viewer uses).
+- Buying: Profile -> Lifetime access (visible once the gate is on). Admin -> Overview -> Lifetime sales.
+
 ## Setting it up in Anvil (once)
 
 1. In the Anvil editor: **Create app → Clone from GitHub**, and paste `https://github.com/arkulinskis/logsteps`.

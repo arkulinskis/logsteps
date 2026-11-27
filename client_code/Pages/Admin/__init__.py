@@ -64,6 +64,11 @@ class Admin(AdminTemplate):
         self._which = key
         self._scans()
 
+    @handle("lifetime_button", "click")
+    def lifetime_button_click(self, **event_args):
+        from ...Dialogs.LifetimeSales import LifetimeSales
+        alert(LifetimeSales(), buttons=[], role="app-dialog", large=True)
+
     @handle("w_all", "click")
     def w_all_click(self, **event_args):
         self._set_which("all")
