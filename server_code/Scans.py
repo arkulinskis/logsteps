@@ -105,7 +105,8 @@ def extras_of(row):
     """scans.extras ({measures, fits}), or {} (also before the user accepts the new column in the Anvil editor)."""
     try:
         x = row["extras"]
-    except Exception:
+    except Exception as e:  # column not created yet; printed so a real read error is traceable
+        print("extras not read: %r" % (e,))
         return {}
     return dict(x) if isinstance(x, dict) else {}
 
