@@ -421,10 +421,8 @@
   Viewer.prototype._scale = function (on) {
     var V = this;
     if (V.scaleEl) { V.scaleEl.remove(); V.scaleEl = null; }
-    if (V.compassEl) { V.compassEl.remove(); V.compassEl = null; }
     if (!on) return;
     V.scaleEl = document.createElement('div'); V.scaleEl.className = 'ls-scalebar'; V.el.appendChild(V.scaleEl);
-    V.compassEl = document.createElement('div'); V.compassEl.className = 'ls-compass'; V.compassEl.textContent = 'N'; V.el.appendChild(V.compassEl);
   };
 
   /* --------------------------------------------------- input */
@@ -883,13 +881,15 @@
       V._replayPose();
     }
     if (V.needs || (V.controls.enabled && V.controls.enableDamping)) {
-      V.renderer.render(V.scene, V.active);
+      V._paint();
       V._place();
       V.needs = false;
     }
   };
 
-  Viewer.prototype.render = function () { this.renderer.render(this.scene, this.active); this._place(); };
+  /* One picture. A page that shows two rooms (ls-compare.js) sets V.paint and draws the parts itself. */
+  Viewer.prototype._paint = function () { if (this.paint) this.paint(); else this.renderer.render(this.scene, this.active); };
+  Viewer.prototype.render = function () { this._paint(); this._place(); };
 
   /* A picture of the current view (or the standard 3/4 view for thumbnails) */
   Viewer.prototype.snapshot = function (w, h, standard, type) {
@@ -903,7 +903,7 @@
     }
     V.renderer.setPixelRatio(1); V.renderer.setSize(w, h, false);
     V.camera.aspect = w / h; V.camera.updateProjectionMatrix();
-    V.renderer.render(V.scene, V.active);
+    V._paint();
     var url = V.renderer.domElement.toDataURL(type || 'image/jpeg', 0.84);
     V.renderer.setPixelRatio(oldPR); V.renderer.setSize(oldSize.x, oldSize.y, false);
     if (standard) {

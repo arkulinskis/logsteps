@@ -60,7 +60,7 @@ def version_urls(scan, v, scope="s"):
 
 
 def mini_url(scan, scope="s"):
-    """The small copy of the room (Minis.py: about 7,000 points, 60 KB) for the 3D models on Home and in homes."""
+    """The small copy of the room (Minis.py: about 9,000 points, 80 KB) for the 3D models on Home and in homes."""
     v = scan["current"]
     if v is None:
         return None

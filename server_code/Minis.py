@@ -1,4 +1,4 @@
-"""Small copies of rooms: about 7,000 points (60 KB) instead of a full scan (often 7 MB), for the 3D models people pick up
+"""Small copies of rooms: about 9,000 points (80 KB) instead of a full scan (often 7 MB), for the 3D models people pick up
 on Home and put together in a home. Made from the PLY file the first time one is asked for, then kept with the version.
 
 Format (read by LS.parseMini in theme/assets/ls-mini.js), little-endian:
@@ -9,7 +9,7 @@ tools/make_demo_scans.py uses build() for the example rooms' files. No imports f
 import re
 import struct
 
-COUNT = 7000
+COUNT = 9000
 TYPES = {"char": "b", "int8": "b", "uchar": "B", "uint8": "B", "short": "h", "int16": "h", "ushort": "H", "uint16": "H",
          "int": "i", "int32": "i", "uint": "I", "uint32": "I", "float": "f", "float32": "f", "double": "d", "float64": "d"}
 

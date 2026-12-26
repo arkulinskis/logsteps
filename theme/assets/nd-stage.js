@@ -1,4 +1,4 @@
-/* New Dawn 3D stage: one small, safe wrapper around three.js r158 (same file in every app; source APP_MAKER/new-dawn/kit).
+/* New Dawn 3D stage: one small, safe wrapper around three.js (New Dawn kit; here it uses the app's own three.js r147).
    ND.stage(el, { build(ctx) { ...; return { frame(t, dt), pick(object), resize(w, h), dispose() } }, fov, camera:[x,y,z], look:[x,y,z] })
    -> handle { redraw(), dispose(), ctx }. ctx = { THREE, scene, camera, renderer, el, color(token, fallback), still, small, pickables:[] }
    - The element's own HTML is the still version. It stays visible until the first frame, and for good without WebGL.
@@ -10,16 +10,11 @@
      button or link in the page too: a canvas can't be reached by keyboard or screen reader. */
 (function () {
   if (window.ND) return;
-  var loading = null, here = document.currentScript && document.currentScript.src || '';
+  var loading = null;
   function three() {
     if (window.THREE && window.THREE.WebGLRenderer) return Promise.resolve(window.THREE);
-    if (!loading) loading = new Promise(function (ok, no) {
-      var s = document.createElement('script');
-      s.src = here ? here.replace(/nd-stage\.js.*$/, 'nd-three.min.js?v=158') : '_/theme/nd-three.min.js?v=158';
-      s.onload = function () { ok(window.THREE); };
-      s.onerror = function () { loading = null; no(new Error('three.js did not load')); };
-      document.head.appendChild(s);
-    });
+    /* Logsteps: the app's own three.js r147 (ls-viewer.js), never a second copy */
+    if (!loading) loading = window.LS.loadThree().catch(function (e) { loading = null; throw e; });
     return loading;
   }
   function calm() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
