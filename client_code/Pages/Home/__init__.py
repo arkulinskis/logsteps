@@ -128,7 +128,7 @@ class Home(HomeTemplate):
             return
         self.groups = d
         self.together_part.visible = True
-        rows = [{"href": router.href("place", h["id"]), "icon": "home", "title": h["title"], "meta": "%s, about %s%s" % (
+        rows = [{"href": router.href("place", h["id"]), "icon": "home", "title": h["title"], "meta": "%s, %s%s" % (
             state.plural(h["count"], "room"), ls.fmt_area(h["area"]), ", shared" if h["shared"] else "")} for h in d["homes"]]
         rows += [{"href": router.href("compare", c["id"]), "icon": "layers", "title": c["title"], "meta": "%s, then %s%s" % (
             c["before"], c["after"], ", shared" if c["shared"] else "")} for c in d["compares"]]

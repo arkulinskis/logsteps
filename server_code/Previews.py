@@ -44,7 +44,7 @@ def preview(token, **ignored):
     if s is None or s["thumb"] is None:
         return anvil.server.HttpResponse(404, "Not found")
     r = anvil.server.HttpResponse(200, s["thumb"])
-    r.headers["Cache-Control"] = "public, max-age=600"
+    r.headers["Cache-Control"] = "no-store"  # switching the preview off must work at once
     r.headers["Content-Type"] = s["thumb"].content_type or "image/jpeg"
     return r
 
@@ -77,7 +77,7 @@ def _page(title, text, path, picture, body, index=False, go=None):
     return "".join(head) + "<body><main>%s</main></body></html>" % body
 
 
-def _send(text, status=200, cache="public, max-age=300"):
+def _send(text, status=200, cache="no-store"):
     import anvil
     return anvil.server.HttpResponse(status, anvil.BlobMedia("text/html; charset=utf-8", text.encode("utf-8")),
                                      headers={"Cache-Control": cache})

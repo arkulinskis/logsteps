@@ -97,6 +97,11 @@ class Viewer(ViewerTemplate):
         """orbit, walk or plan, as if the button under the view was pressed. False if the room hasn't loaded yet."""
         return bool(self.h is not None and self.h.mode(name))
 
+    def stand(self, x, z, x2, z2):
+        """In Walk: stand at x, z and look towards x2, z2 (metres from the middle of the room)."""
+        if self.h is not None:
+            self.h.stand(x, z, x2, z2)
+
     def thumbnail(self):
         """A JPEG data URL of the current view (for the room's card picture), or ''."""
         if self.h is None:

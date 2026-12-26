@@ -37,7 +37,7 @@
 
   function font(weight, px, fam) { return weight + ' ' + px + 'px ' + (fam === 'mono' ? '"JetBrains Mono", ui-monospace, monospace' : fam === 'serif' ? 'Fraunces, Georgia, serif' : '"Work Sans", system-ui, sans-serif'); }
   function wrap(x, text, maxW) {
-    var words = String(text || '').split(/\s+/), lines = [], line = '';
+    var words = String(text || '').split(/\s+/).reduce(function (a, w) { while (w.length > 6 && x.measureText(w).width > maxW) { var n = w.length; while (n > 4 && x.measureText(w.slice(0, n)).width > maxW) n--; a.push(w.slice(0, n)); w = w.slice(n); } a.push(w); return a; }, []), lines = [], line = '';
     words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; });
     if (line) lines.push(line);
     return lines;
@@ -95,7 +95,7 @@
       home.rooms.forEach(function (r, i) {
         total += +r.area || 0;
         if (i >= max) return;
-        x.fillStyle = INK; x.font = font(600, 26, 'sans'); var name = r.title; while (name.length > 3 && x.measureText(name).width > maxW - 150) name = name.slice(0, -2);
+        x.fillStyle = INK; x.font = font(600, 26, 'sans'); var name = r.title; while (name.length > 3 && x.measureText(name).width > maxW - 190) name = name.slice(0, -1);
         x.fillText(name === r.title ? name : name + '…', X0, y);
         x.font = font(600, 26, 'mono'); x.textAlign = 'right'; x.fillText(r.area ? LS.fmtArea(r.area) : '', X0 + maxW, y); x.textAlign = 'left';
         x.fillStyle = MUTED; x.font = font(500, 20, 'mono'); if (r.size) x.fillText(LS.fmtLen(r.size[0]) + ' × ' + LS.fmtLen(r.size[1]) + ' × ' + LS.fmtLen(r.size[2]) + ' high', X0, y + 26);

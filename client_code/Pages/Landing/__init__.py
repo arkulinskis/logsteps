@@ -60,6 +60,10 @@ class Landing(LandingTemplate):
             state.toast("The room is still loading. Try again in a moment.")
             return
         self.gate.visible, self.leave_button.visible = False, True
+        self.room_box.classes["inside"] = True
+        if mode == "walk":
+            self.viewer.stand(1.7, 0.6, -2.6, -1.2)  # by the armchair corner, with the rug, the window and the brick wall in view
+        self.viewer.scroll_into_view(smooth=True)
 
     @handle("walk_button", "click")
     def walk_button_click(self, **event_args):
@@ -73,6 +77,7 @@ class Landing(LandingTemplate):
     def leave_button_click(self, **event_args):
         self.viewer.mode("orbit")
         self.gate.visible, self.leave_button.visible = True, False
+        self.room_box.classes["inside"] = False
 
     @handle("viewer", "fit_requested")
     def viewer_fit_requested(self, **event_args):

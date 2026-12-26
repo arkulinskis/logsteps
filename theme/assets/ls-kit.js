@@ -213,7 +213,9 @@
     h.getFits = function (keptOnly) { return JSON.stringify(h.v ? h.v.getFits(!!keptOnly) : []); };
     /* measuring mode on (the "Fix the size" button on the scan page) */
     h.measure = function () { if (!h.v || !h.ctl) return false; h.ctl.measuring(true); return true; };
-    h.mode = function (m) { var b = h.v && barEl.querySelector('[data-mode="' + m + '"]'); if (!b) return false; h.v.controls.autoRotate = false; b.click(); return true; };
+    h.mode = function (m) { var b = h.v && barEl.querySelector('[data-mode="' + m + '"]'); if (!b) return false; h.v.controls.autoRotate = false; h.v.state.size = 1; b.click(); return true; };
+    /* stand at x, z (metres from the middle) and look towards x2, z2 (Walk) */
+    h.stand = function (x, z, x2, z2) { var v = h.v; if (!v) return; v.camera.position.x = x; v.camera.position.z = z; v.walk.yaw = Math.atan2(x - x2, z - z2); v.walk.pitch = -0.2; v.setPointSize(1.5); v._applyLook(); };
     h.thumb = function () { return h.v ? h.v.snapshot(640, 480, true) : ''; };
     /* downloads: kind = cloud | mesh (the PLY files) | glb (made in the browser from what the view shows) */
     h.download = function (kind) {

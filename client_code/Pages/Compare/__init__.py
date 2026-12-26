@@ -64,7 +64,7 @@ class Compare(CompareTemplate):
     def view_ready(self, info=None, **event_args):
         score = round(100 * float((info or {}).get("score") or 0))
         how = "Lined up automatically" if (info or {}).get("auto") else "Lined up by hand"
-        tail = "" if score >= 70 else ". That's low: check the walls meet, or use Line up to move the second scan yourself"
+        tail = "" if score >= 70 else ". Are these two scans of the same room? If they are, use Line up to move the second one yourself" if score < 45 else ". That's low: check the walls meet, or use Line up to move the second scan yourself"
         self.match_text.text = "%s: %d%% of the second scan lies on the first%s." % (how, score, tail)
 
     @handle("view", "changes")

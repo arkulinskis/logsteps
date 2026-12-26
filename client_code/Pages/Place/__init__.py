@@ -41,6 +41,8 @@ class Place(PlaceTemplate):
         self.home, self.others = r["home"], r.get("others") or []
         window.document.title = "%s · Logsteps" % self.home["title"]
         self.home_part.visible = True
+        if self.home["rooms"]:
+            self.sel = self.home["rooms"][0]["id"]  # as on the table: the first room starts chosen
         self.draw()
         self.table.set_rooms(self.home["rooms"])
 
@@ -87,7 +89,7 @@ class Place(PlaceTemplate):
         self.title.text = self.title_box.text = h["title"]
         self.back_link.visible = edit
         total = sum(float(r.get("area") or 0) for r in rooms)
-        bits = [state.plural(len(rooms), "room"), "about %s of floor" % ls.fmt_area(total)] if rooms else ["No rooms yet"]
+        bits = [state.plural(len(rooms), "room"), "%s of floor" % ls.fmt_area(total)] if rooms else ["No rooms yet"]
         if h.get("example"):
             bits.append("an example, made on a computer")
         elif self.visitor and h.get("author"):

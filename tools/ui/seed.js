@@ -35,6 +35,8 @@
     const pair = (await call('create_compare', mine[1].id, mine[0].id, 'Move-in and move-out')).id;
     window.SEED = { home: '#home', scan: at('scan', mine[0].id), place: at('place', home.id), compare: at('compare', pair), shared: '#h/' + home.token, plan: '#plan/' + mine[0].token };
     window.SEED_IDS = { mine: mine, home: home, pair: pair };
+    window.UI_READY = false; location.hash = '#explore';   /* so #home loads fresh, with the new rooms */
+    await until(() => window.UI_READY, 'Explore');
     return window.SEED;
   } catch (e) { return { error: String(e && e.message || e) }; }
 })();
