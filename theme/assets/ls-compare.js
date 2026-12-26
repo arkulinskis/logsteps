@@ -423,6 +423,7 @@
       if (!h.v || !found || !found.list[i]) return;
       if (h.look !== 'change') setLook('change');
       if (V.state.mode !== 'orbit') { V.setMode('orbit'); marks(); }
+      V.setCut(found.list[i].c[1] / kA < V.box.min.y + V.height * 0.75);   /* a ceiling lamp: bring back the part that is cut away */
       var f = found.list[i], c = f.c.map(function (x) { return x / kA; }), far = Math.max(f.w, f.h, f.d, 0.6) / kA * 2.4 + 0.6 / kA, to = V.camera.position.clone().sub(V.controls.target).normalize();
       V.controls.target.set(c[0], c[1], c[2]); to.y = Math.max(to.y, 0.55); to.normalize(); V.camera.position.set(c[0], c[1], c[2]).addScaledVector(to, far); V.controls.update(); V.needs = true;
       V.pins.forEach(function (p, j) { p.el.classList.toggle('cm-on', j === i); });
