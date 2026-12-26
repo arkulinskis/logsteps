@@ -149,14 +149,15 @@
         it.lift += ((h.drag && h.drag.it === it && h.drag.moved ? 0.22 : 0) - it.lift) * f;
         g.position.set(it.r.x, it.lift, it.r.z); g.rotation.y = (it.r.a || 0) * Math.PI / 180; g.scale.setScalar(1);
       } else {
-        var n = h.items.length, off = i - front, around = Math.max(it.s[0], it.s[1]), sc = (on ? 3.7 : 2.0) / around, side = off > 0 ? 1 : -1, rank = Math.abs(off);
+        var n = h.items.length, off = ((i - front) % n + n) % n; if (off > n / 2) off -= n;   /* half to the right, half to the left */
+        var around = Math.max(it.s[0], it.s[1]), sc = (on ? 3.7 : 2.0) / around, side = off > 0 ? 1 : -1, rank = Math.abs(off);
         var gx = on ? 0 : side * (1.3 + rank * 1.95), gz = on ? 0.7 : -1.5 - rank * 0.25, gy = on ? 0.35 : 0;
+        it.rank = rank;
         if (!on && rank > 4) sc = 0.0001;
         g.position.x += (gx - g.position.x) * f; g.position.z += (gz - g.position.z) * f; g.position.y += (gy - g.position.y) * f;
         var want = on ? turn : 0.5 + (off % 2 ? 0.25 : -0.1);
         g.rotation.y += (want - g.rotation.y) * (on ? 1 : f);
         g.scale.setScalar(g.scale.x + (sc - g.scale.x) * f);
-        void n;
       }
       it.shadow.material.opacity = 0.9 - Math.min(0.55, g.position.y * 0.9); it.shadow.position.y = 0.004 - g.position.y / (g.scale.x || 1) * (home ? 1 : 0.98);
       it.edge.material.color.copy(on ? h.col.brand : h.col.line);
@@ -179,7 +180,7 @@
       shadowTex = blob(T);
       c.scene.add(new T.AmbientLight(0xffffff, 0.86));
       var sun = new T.DirectionalLight(0xfff2e0, 0.3); sun.position.set(-4, 8, 5); c.scene.add(sun);
-      labels = document.createElement('div'); labels.className = 'lt-tags'; el.appendChild(labels);
+      labels = document.createElement('div'); labels.className = 'lt-tags'; el.appendChild(labels); el.classList.toggle('lt-shelf', !home);
       paintColours();
       h.setRooms(JSON.stringify(rooms));
       if (h.sel == null && rooms[0]) choose(rooms[0].id, false);
@@ -202,7 +203,7 @@
             cam.lookAt(mid.x, 0.4, mid.z);
           } else {
             var wide = Math.min(1, (cam.aspect || 1) / 1.7);
-            cam.position.set(0, 5.3 / Math.max(0.66, wide), 7.6 / Math.max(0.6, wide)); cam.lookAt(0, 0.55, 0.1);
+            cam.position.set(0, 5.3 / Math.max(0.66, wide), 7.6 / Math.max(0.6, wide)); cam.lookAt(0, 0.34, 0.1);
           }
           cam.updateMatrixWorld();
           var px = ctx.renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
@@ -210,7 +211,7 @@
             if (it.pts) { var u = it.pts.material.uniforms; u.px.value = px * it.g.scale.x; it.g.updateMatrixWorld(); u.eye.value.copy(cam.position); it.g.worldToLocal(u.eye.value); if (top) u.eye.value.set(0, 1, 0); }
             if (!it.tag) return;
             v.set(0, it.s[2] * (home ? 0.95 : 1.02), 0); it.g.localToWorld(v); v.project(cam);
-            var hide = v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.1 || (!home && h.sel === it.r.id) || (!home && it.g.scale.x < 0.05);
+            var hide = v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.1 || (!home && h.sel === it.r.id) || (!home && it.rank > 1);   /* further back: Next and Previous reach them */
             it.tag.style.display = hide ? 'none' : '';
             if (!hide) { var tw = it.tag.offsetWidth / 2 + 2, tx = Math.max(tw, Math.min(w - tw, (v.x + 1) / 2 * w)); it.tag.style.transform = 'translate(' + tx + 'px,' + (1 - v.y) / 2 * hh + 'px) translate(-50%,-50%)'; }
           });

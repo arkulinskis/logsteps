@@ -645,6 +645,7 @@ html.ui-modal-open { overflow: hidden; }
 .sc-dims > div { border: 1px solid var(--c-line); border-radius: var(--radius-sm); padding: 9px 10px; text-align: center; background: var(--c-bg); }
 .sc-dims .anvil-role-dim-b { color: var(--c-ink); display: block; font: 600 1.15rem/1.1 var(--font-mono); letter-spacing: -.02em; }
 .sc-dims > div > span { font-size: .78rem; color: var(--c-muted); }
+.sc-dims .anvil-role-dim-b, .sc-dims .anvil-role-dim-b *, .ui-empty .anvil-role-empty-h, .ui-empty .anvil-role-empty-h * { text-align: center !important; justify-content: center; }
 .sc-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: .9rem; margin: 0; }
 .sc-kv dt { color: var(--c-muted); }
 .sc-kv dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: .85rem; }
@@ -1216,6 +1217,7 @@ pre.ad-code { margin: 8px 0 12px; }
 .lt-stage { min-height: 0; height: clamp(320px, 46vh, 460px); cursor: grab; user-select: none; -webkit-user-select: none; }
 .lt-stage:active { cursor: grabbing; }
 .lt-stage.lt-hands, .lt-stage.lt-hands > .nd-canvas { touch-action: none; }
+.lt-shelf > .nd-canvas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); } .lt-shelf .lt-tag:not(.on) b { max-width: 104px; }
 .lt-tags { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .lt-tag { position: absolute; left: 0; top: 0; pointer-events: auto; border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-ink); border-radius: 9px;
   padding: 6px 10px; font: 500 .8rem/1.25 var(--font-body); cursor: pointer; display: grid; justify-items: center; max-width: 170px; box-shadow: 0 6px 16px -8px rgba(40, 25, 10, .4); }
