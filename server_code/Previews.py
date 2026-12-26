@@ -127,7 +127,7 @@ def sitemap_xml(o):
     return _kit_sitemap(o).replace("</urlset>", "\n".join(rows + ["</urlset>"]))
 
 
-seo_routes.sitemap_xml = sitemap_xml
+setattr(seo_routes, "sitemap_xml", sitemap_xml)
 
 if seo_routes.ROUTE:
     @seo_routes.ROUTE("/room/:token")

@@ -118,10 +118,5 @@ class Plan(PlanTemplate):
             state.toast("The floor plan is still being drawn.", "error")
             return
         name = "".join(c for c in (self.scan.get("title") or "room") if c.isalnum() or c in " -_").strip() or "room"
-        a = window.document.createElement("a")
-        a.href = self.h.png()
-        a.download = name + " floor plan.png"
-        window.document.body.appendChild(a)
-        a.click()
-        a.remove()
+        ls.LS.savePicture(self.h.png(), name + " floor plan.png")
         state.toast("Floor plan saved", "ok")

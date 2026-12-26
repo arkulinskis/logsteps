@@ -1,0 +1,26 @@
+---
+custom_component: true
+events:
+  - name: ready
+    description: "Both rooms are lined up (info = {score: 0 to 1, auto: bool})"
+    parameters:
+      - name: info
+  - name: changes
+    description: "What changed was worked out: rows = [{kind: new | gone, w, d, h, up}] in metres"
+    parameters:
+      - name: rows
+  - name: aligned
+    description: "Owners saved the line-up (align = {a, x, z, y})"
+    parameters:
+      - name: align
+toolbox_item:
+  title: Before and after
+  group: Logsteps
+help_text: |
+  Two scans of one room under one camera (theme/assets/ls-compare.js, LS.compareRooms): slider, side by side, what
+  changed. Call show_pair(pair dict from the server); go_to(i) opens "What changed" and flies to change i.
+---
+<div class="ls-viewer-box">
+  <div class="ls-view cm-view" anvil:dom-node="view"></div>
+  <div class="cm-bar" anvil:dom-node="bar"></div>
+</div>

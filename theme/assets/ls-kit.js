@@ -242,6 +242,10 @@
     return Promise.resolve(false);
   };
   /* The phone's share sheet, when there is one. Resolves true if it opened. */
+  LS.savePicture = function (url, name) {
+    var a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  };
   LS.canShare = function () { return !!navigator.share; };
   LS.share = function (title, text, url) {
     if (!navigator.share) return Promise.resolve(false);

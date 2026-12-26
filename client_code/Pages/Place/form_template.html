@@ -1,0 +1,91 @@
+<anvil-form layout="Logsteps.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap pc-wrap">
+      <div class="ui-empty" anvil:name="missing">
+        <i class="ic ic-lock"></i>
+        <h2>This home can't be opened</h2>
+        <anvil-component type="Label" name="missing_text"></anvil-component>
+        <a class="ui-btn primary" href="#explore"><i class="ic ic-globe"></i>Explore public rooms</a>
+      </div>
+
+      <div anvil:name="room_part">
+        <div class="pc-roomhead">
+          <anvil-component type="Button" name="back_button" prop:text="Back to the home" prop:role='["btn", "btn-sm", "ic-back"]'></anvil-component>
+          <anvil-component type="Label" name="room_title" prop:role='["pc-h2"]'></anvil-component>
+        </div>
+        <anvil-component type="Logsteps.Components.Viewer" name="viewer" prop:view_role="sh-view"></anvil-component>
+      </div>
+
+      <div anvil:name="home_part">
+        <div class="pl-noprint">
+          <div class="pc-head">
+            <div class="pc-names">
+              <a class="ui-btn ghost sm" href="#home" anvil:name="back_link"><i class="ic ic-back"></i>Your rooms</a>
+              <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+              <anvil-component type="TextBox" name="title_box" prop:role='["pc-title-box"]'></anvil-component>
+              <anvil-component type="Label" name="sub" prop:role='["fine-print"]'></anvil-component>
+            </div>
+            <anvil-component type="Button" name="sheet_button" prop:text="Printable sheet" prop:role='["btn", "ic-print"]'></anvil-component>
+          </div>
+          <anvil-component type="Logsteps.Components.RoomTable" name="table" prop:mode="home"></anvil-component>
+          <div class="pc-tools" role="group" aria-label="The table">
+            <div class="ui-seg">
+              <anvil-component type="Button" name="corner_button" prop:text="From the corner" prop:role='["seg", "ic-cube", "on"]'></anvil-component>
+              <anvil-component type="Button" name="top_button" prop:text="From above" prop:role='["seg", "ic-plan"]'></anvil-component>
+            </div>
+            <anvil-component type="Button" name="spin_button" prop:text="Turn the table" prop:role='["btn", "btn-sm", "ic-rotate"]'></anvil-component>
+            <div class="pc-move" anvil:name="move_part">
+              <anvil-component type="Label" name="move_name" prop:role='["fine-print"]'></anvil-component>
+              <anvil-component type="Button" name="turn_button" prop:text="Turn 90°" prop:role='["btn", "btn-sm", "ic-redo"]'></anvil-component>
+              <anvil-component type="Button" name="fine_button" prop:text="5°" prop:tooltip="Turn this room 5°" prop:role='["btn", "btn-sm", "ic-redo"]'></anvil-component>
+              <anvil-component type="Button" name="left_button" prop:text="Left" prop:role='["btn", "btn-sm"]'></anvil-component>
+              <anvil-component type="Button" name="right_button" prop:text="Right" prop:role='["btn", "btn-sm"]'></anvil-component>
+              <anvil-component type="Button" name="back_room" prop:text="Back" prop:role='["btn", "btn-sm"]'></anvil-component>
+              <anvil-component type="Button" name="front_room" prop:text="Forward" prop:role='["btn", "btn-sm"]'></anvil-component>
+            </div>
+          </div>
+          <anvil-component type="Label" name="hint" prop:role='["fine-print"]'></anvil-component>
+
+          <div class="pc-cols">
+            <section>
+              <h2 class="pc-h2">Rooms</h2>
+              <anvil-component type="RepeatingPanel" name="rooms" prop:item_template="Logsteps.Items.HomeRoom" prop:role='["contents"]'></anvil-component>
+              <div class="pc-add" anvil:name="add_part">
+                <anvil-component type="DropDown" name="add_box"></anvil-component>
+                <anvil-component type="Button" name="add_button" prop:text="Add this room" prop:role='["btn", "ic-plus"]'></anvil-component>
+              </div>
+              <p class="small muted">Sizes come from ordinary phone video, so they are estimates. Check anything you'll buy or cut for with a tape measure.</p>
+            </section>
+            <section anvil:name="share_part">
+              <h2 class="pc-h2">Share this home</h2>
+              <anvil-component type="Label" name="share_text" prop:role='["fine-print"]'></anvil-component>
+              <div class="ui-row pc-share">
+                <anvil-component type="Button" name="share_button" prop:role='["btn", "btn-primary"]'></anvil-component>
+                <anvil-component type="Button" name="copy_button" prop:text="Copy link" prop:role='["btn", "ic-copy"]'></anvil-component>
+                <a class="ui-btn" anvil:name="see_link" href="#home"><i class="ic ic-eye"></i>See it as others do</a>
+                <anvil-component type="Button" name="newlink_button" prop:text="New link" prop:tooltip="The old link stops working" prop:role='["btn", "btn-ghost", "ic-refresh"]'></anvil-component>
+              </div>
+              <label class="ui-field pc-notes"><span>Notes, shown with the home</span>
+                <anvil-component type="TextArea" name="notes_box" prop:placeholder="Address, dates, what goes where"></anvil-component>
+              </label>
+              <anvil-component type="Button" name="delete_button" prop:text="Delete this home" prop:tooltip="The scans stay in your rooms" prop:role='["btn", "btn-ghost", "btn-danger", "ic-trash"]'></anvil-component>
+            </section>
+            <section anvil:name="visitor_part">
+              <h2 class="pc-h2">About this home</h2>
+              <anvil-component type="Label" name="notes_text" prop:role='["sh-notes"]'></anvil-component>
+              <a class="ui-btn" anvil:name="signup_link" href="#auth/signup">Scan your own rooms, free</a>
+            </section>
+          </div>
+        </div>
+        <div anvil:name="sheet_part" class="pc-sheet">
+          <div class="pl-tools-main pl-noprint">
+            <anvil-component type="Button" name="print_button" prop:text="Print / Save as PDF" prop:role='["btn", "btn-primary", "ic-print"]'></anvil-component>
+            <anvil-component type="Button" name="png_button" prop:text="Download PNG" prop:role='["btn", "ic-download"]'></anvil-component>
+            <anvil-component type="Button" name="close_sheet" prop:text="Close the sheet" prop:role='["btn", "btn-ghost"]'></anvil-component>
+          </div>
+          <div class="pl-sheet" anvil:dom-node="sheet"></div>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

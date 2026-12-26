@@ -184,3 +184,35 @@ def set_me(me):
 def ask(text, title, ok, danger=False):
     """Yes/no in the app's dialog look."""
     return bool(confirm(text, title=title, buttons=[("Cancel", False), (ok, True)], role="app-dialog"))
+
+
+def call_or_offer(fn, *args):
+    """A server call that may say "that's part of lifetime access" (locked: True): shows the offer then, or the message
+    as a toast. Returns the reply, or None when it didn't work."""
+    r = anvil.server.call(fn, *args)
+    if isinstance(r, dict) and r.get("ok") is False:
+        if r.get("locked"):
+            from . import lifetime
+            state.toast(r.get("error") or "")
+            lifetime.offer()
+        else:
+            state.toast(r.get("error") or "That didn't work.", "error")
+        return None
+    return r
+
+
+def copy_link(url):
+    if LS.copy(url):
+        state.toast("Link copied", "ok")
+    else:
+        state.toast(url)
+
+
+def page_url(hash_text):
+    return str(window.location.origin) + str(window.location.pathname) + hash_text
+
+
+def size_line(scan):
+    """'4.80 × 6.20 × 2.60 m high' for a room card with a size, or ''."""
+    s = scan.get("size")
+    return fmt_box(s[0], s[1], s[2]) if s else ""

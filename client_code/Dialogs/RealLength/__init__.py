@@ -36,8 +36,8 @@ class RealLength(RealLengthTemplate):
         if self.ft:
             total = m / 0.0254
             feet = int(total // 12)
-            self.ft_box.text = feet
-            self.in_box.text = round(total - feet * 12, 1)
+            self.ft_box.text = str(feet)
+            self.in_box.text = str(round(total - feet * 12, 1))
         elif m < 1:
             self.unit_box.selected_value = "cm"
             self.len_box.text = round(m * 100, 1)

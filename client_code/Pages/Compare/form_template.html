@@ -1,0 +1,53 @@
+<anvil-form layout="Logsteps.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap pc-wrap">
+      <div class="ui-empty" anvil:name="missing">
+        <i class="ic ic-lock"></i>
+        <h2>This before and after can't be opened</h2>
+        <anvil-component type="Label" name="missing_text"></anvil-component>
+        <a class="ui-btn primary" href="#explore"><i class="ic ic-globe"></i>Explore public rooms</a>
+      </div>
+      <div anvil:name="pair_part">
+        <div class="pc-head">
+          <div class="pc-names">
+            <a class="ui-btn ghost sm" href="#home" anvil:name="back_link"><i class="ic ic-back"></i>Your rooms</a>
+            <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+            <anvil-component type="TextBox" name="title_box" prop:role='["pc-title-box"]'></anvil-component>
+            <anvil-component type="Label" name="sub" prop:role='["fine-print"]'></anvil-component>
+          </div>
+          <anvil-component type="Button" name="swap_button" prop:text="Swap before and after" prop:role='["btn", "ic-refresh"]'></anvil-component>
+        </div>
+        <anvil-component type="Logsteps.Components.CompareView" name="view"></anvil-component>
+        <anvil-component type="Label" name="match_text" prop:role='["fine-print", "cm-match"]'></anvil-component>
+        <div class="pc-cols">
+          <section>
+            <h2 class="pc-h2">What changed</h2>
+            <anvil-component type="Button" name="find_button" prop:text="Look for changes" prop:role='["btn", "ic-sparkle"]'></anvil-component>
+            <anvil-component type="Label" name="none_text" prop:role='["muted-text"]'></anvil-component>
+            <anvil-component type="RepeatingPanel" name="changes" prop:item_template="Logsteps.Items.ChangeRow" prop:role='["contents"]'></anvil-component>
+            <p class="small muted">This helps two people talk about a room. It isn't proof. A corner that only one of the walks filmed looks like a change too, and small damage such as a scratch doesn't show in a scan, so take close-up photos as well.</p>
+          </section>
+          <section anvil:name="share_part">
+            <h2 class="pc-h2">Share it</h2>
+            <anvil-component type="Label" name="share_text" prop:role='["fine-print"]'></anvil-component>
+            <div class="ui-row pc-share">
+              <anvil-component type="Button" name="share_button" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="copy_button" prop:text="Copy link" prop:role='["btn", "ic-copy"]'></anvil-component>
+              <a class="ui-btn" anvil:name="see_link" href="#home"><i class="ic ic-eye"></i>See it as others do</a>
+              <anvil-component type="Button" name="newlink_button" prop:text="New link" prop:tooltip="The old link stops working" prop:role='["btn", "btn-ghost", "ic-refresh"]'></anvil-component>
+            </div>
+            <label class="ui-field pc-notes"><span>Notes, shown with it</span>
+              <anvil-component type="TextArea" name="notes_box" prop:placeholder="Dates, what was agreed, what was replaced"></anvil-component>
+            </label>
+            <anvil-component type="Button" name="delete_button" prop:text="Delete this before and after" prop:tooltip="The two scans stay in your rooms" prop:role='["btn", "btn-ghost", "btn-danger", "ic-trash"]'></anvil-component>
+          </section>
+          <section anvil:name="visitor_part">
+            <h2 class="pc-h2">Notes</h2>
+            <anvil-component type="Label" name="notes_text" prop:role='["sh-notes"]'></anvil-component>
+            <a class="ui-btn" anvil:name="signup_link" href="#auth/signup">Scan your own rooms, free</a>
+          </section>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

@@ -1247,3 +1247,36 @@ pre.ad-code { margin: 8px 0 12px; }
 .cm-key { display: inline-flex; gap: 7px; align-items: center; color: var(--c-ink); } .cm-key i { width: 12px; height: 12px; border-radius: 50%; } .cm-key .n { background: #ff7a3d; } .cm-key .g { background: #5aa9ff; }
 .cm-line-up p { margin: 0 0 10px; color: var(--c-ink); }
 @media (max-width: 720px) { .cm-bar .ui-seg:first-child { width: 100%; } .cm-bar .ui-seg:first-child button { flex: 1; justify-content: center; } .cm-bar .cm-modes { flex: none; } }
+/* homes (#place, #h) and before and after (#compare, #c): open pages, no boxes */
+.pc-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; padding-bottom: 18px; }
+.pc-names { flex: 1 1 320px; min-width: 0; display: grid; gap: 6px; justify-items: start; }
+.pc-names > * { max-width: 100%; }
+.anvil-role-pc-title-box { width: 100%; }
+.anvil-role-pc-title-box input, input.anvil-role-pc-title-box { width: 100%; font: 600 clamp(1.5rem, 4vw, 2.1rem)/1.15 var(--font-display) !important; color: var(--c-ink); background: transparent !important;
+  border: 0 !important; border-bottom: 1.5px dashed var(--c-line) !important; border-radius: 0 !important; padding: 4px 0 !important; box-shadow: none !important; }
+.anvil-role-pc-title-box input:focus, input.anvil-role-pc-title-box:focus { border-bottom: 1.5px solid var(--c-brand) !important; }
+.pc-h2, .anvil-role-pc-h2 { font: 600 1.35rem/1.2 var(--font-display); margin: 0; padding-bottom: 12px; color: var(--c-ink); }
+.pc-roomhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 14px; } .pc-roomhead .anvil-role-pc-h2 { padding: 0; }
+.pc-tools, .pc-move { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pc-tools { padding: 12px 0 4px; } .pc-move { padding-left: 12px; border-left: 1.5px solid var(--c-line); }
+.pc-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px clamp(28px, 5vw, 72px); padding-top: 36px; align-items: start; }
+.pc-add, .pc-share { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 0; } .pc-add > *:first-child { flex: 1 1 200px; min-width: 0; }
+.pc-notes { padding: 6px 0 14px; } .pc-notes textarea { min-height: 96px; }
+.hr-row, .gr-row, .ch-row { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--c-line); min-height: 60px; }
+.hr-row.on { box-shadow: inset 3px 0 0 var(--c-brand); } .hr-row.off img { opacity: .4; } .hr-row.off .hr-txt b { color: var(--c-muted); }
+.hr-pick, .ch-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 8px 6px; }
+.ch-row { width: 100%; border-bottom: 1px solid var(--c-line); } .hr-pick:hover b, .ch-row:hover b, .gr-row:hover b { color: var(--c-brand); }
+.hr-pick img { width: 62px; height: 46px; object-fit: cover; border-radius: 8px; flex: none; }
+.hr-txt, .gr-txt { display: grid; gap: 3px; min-width: 0; flex: 1; } .hr-txt b, .gr-txt b { font-weight: 600; overflow-wrap: anywhere; }
+.hr-txt span, .gr-txt span { font: 500 .8rem/1.3 var(--font-mono); color: var(--c-muted); overflow-wrap: anywhere; }
+.gr-row { padding: 12px 4px; color: inherit; text-decoration: none; } .gr-row > .ic { color: var(--c-brand); width: 22px; height: 22px; flex: none; } .gr-row .gr-go { color: var(--c-faint); width: 18px; height: 18px; }
+.gr-txt span { font-family: var(--font-body); font-size: .9rem; }
+.ch-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 600 .85rem/1 var(--font-mono); flex: none; background: #ff7a3d; color: #2a1208; } .ch-row.gone .ch-n { background: #5aa9ff; color: #06223f; }
+.pk-list { max-height: 260px; overflow: auto; } .pk-row { padding: 10px 2px; min-height: 44px; border-bottom: 1px solid var(--c-line); }
+.pc-sheet { padding-top: 36px; } .pc-sheet .pl-tools-main { padding-bottom: 12px; }
+@media (max-width: 860px) {
+  .pc-cols { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .pc-move { border: 0; padding: 0; }
+  .hr-row { flex-wrap: wrap; padding-bottom: 8px; } .hr-pick { flex: 1 1 100%; }
+}
+@media print { .pc-sheet { padding: 0; } .pc-wrap.ui-wrap { padding: 0 !important; margin: 0 !important; max-width: none !important; } }

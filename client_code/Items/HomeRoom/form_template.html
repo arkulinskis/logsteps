@@ -1,0 +1,11 @@
+<div class="hr-host">
+  <div class="hr-row" anvil:name="row">
+    <button type="button" class="hr-pick" anvil:name="pick" anvil:on-dom:click="self.pick_click">
+      <img alt="" loading="lazy" anvil:dom-node="pic">
+      <span class="hr-txt"><b anvil:dom-node="title"></b><span anvil:dom-node="size"></span></span>
+    </button>
+    <anvil-component type="Button" name="show_button" prop:role='["btn", "btn-sm", "btn-ghost", "ic-eye"]'></anvil-component>
+    <anvil-component type="Button" name="open_button" prop:text="Open" prop:role='["btn", "btn-sm"]'></anvil-component>
+    <anvil-component type="Button" name="remove_button" prop:text="Take out" prop:role='["btn", "btn-sm", "btn-ghost", "btn-icon", "ic-x"]'></anvil-component>
+  </div>
+</div>

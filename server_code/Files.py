@@ -41,8 +41,8 @@ def get_file(token, what, t=None, v=None, i=None, **ignored):
     if not isinstance(token, str) or len(token) > 40:
         return _not_found()
     s = app_tables.scans.get(token=token)
-    scope = C.ticket_scope(token, t) if s is not None else None
-    if scope is None:
+    scope = C.ticket_scope(token, t)
+    if s is None or scope is None:
         return anvil.server.HttpResponse(403, "This link has expired. Reload the page.")
     if not _allowed(s, scope):
         return anvil.server.HttpResponse(403, "This room isn't shared any more.")

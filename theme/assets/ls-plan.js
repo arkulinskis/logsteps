@@ -35,6 +35,84 @@
     return c[Math.min(n - 1, Math.max(0, Math.floor(q * (n - 1))))];
   }
 
+  function font(weight, px, fam) { return weight + ' ' + px + 'px ' + (fam === 'mono' ? '"JetBrains Mono", ui-monospace, monospace' : fam === 'serif' ? 'Fraunces, Georgia, serif' : '"Work Sans", system-ui, sans-serif'); }
+  function wrap(x, text, maxW) {
+    var words = String(text || '').split(/\s+/), lines = [], line = '';
+    words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; });
+    if (line) lines.push(line);
+    return lines;
+  }
+  function picture(url) {   /* an <img> from a data URL, or null */
+    return new Promise(function (go) {
+      if (!url) return go(null);
+      var i = new Image(); i.onload = function () { go(i); }; i.onerror = function () { go(null); }; i.src = url;
+    });
+  }
+  /* the owner's own name, line and logo at the top of the title block (lifetime access). Returns the next y. */
+  function letterhead(x, brand, logo, X0, y, maxW) {
+    if (!brand || !brand.name) return y;
+    var tx = X0;
+    if (logo) { var s = Math.min(110 / logo.height, 180 / logo.width), w = logo.width * s, hh = logo.height * s; x.drawImage(logo, X0, y - 40, w, hh); tx = X0 + w + 22; }
+    x.fillStyle = INK; x.font = font(600, 30, 'sans'); var yy = y - 8;
+    wrap(x, brand.name, maxW - (tx - X0)).slice(0, 2).forEach(function (l) { x.fillText(l, tx, yy); yy += 34; });
+    if (brand.line) { x.fillStyle = MUTED; x.font = font(500, 22, 'sans'); wrap(x, brand.line, maxW - (tx - X0)).slice(0, 2).forEach(function (l) { x.fillText(l, tx, yy); yy += 28; }); }
+    y = Math.max(yy, logo ? y + 80 : yy) + 6;
+    x.strokeStyle = 'rgba(42,35,30,.25)'; x.lineWidth = 2; x.beginPath(); x.moveTo(X0, y); x.lineTo(X0 + maxW, y); x.stroke();
+    return y + 62;
+  }
+  function qrBlock(x, qr, link, X0, maxW, words) {
+    if (!link) return;
+    try {
+      if (!qr) throw new Error('no QR code script');
+      var q = qr(0, 'M'); q.addData(link); q.make();
+      var cnt = q.getModuleCount(), cell = Math.floor(200 / cnt), qs = cell * cnt, qy = H - M - 100 - qs;
+      x.fillStyle = '#fff'; x.fillRect(X0 - 12, qy - 12, qs + 24, qs + 24); x.fillStyle = INK;
+      for (var r = 0; r < cnt; r++) for (var c = 0; c < cnt; c++) if (q.isDark(r, c)) x.fillRect(X0 + c * cell, qy + r * cell, cell, cell);
+      x.font = font(600, 24, 'sans'); x.fillText(words, X0 + qs + 30, qy + 40);
+      x.fillStyle = MUTED; x.font = font(500, 20, 'mono');
+      wrap(x, link.replace(/^https?:\/\//, ''), maxW - qs - 30).slice(0, 4).forEach(function (l, i) { x.fillText(l, X0 + qs + 30, qy + 80 + i * 26); });
+    } catch (e) { console.warn('qr', e); x.fillStyle = MUTED; x.font = font(500, 20, 'mono'); wrap(x, link, maxW).slice(0, 3).forEach(function (l, i) { x.fillText(l, X0, H - M - 98 + i * 26); }); }
+  }
+
+  /* LS.homeSheet(el, homeJson, pictureUrl, link): the printed sheet of a home (Pages/Place): the rooms from above on the
+     left (LS.roomTable's picture()), a list with sizes and the total on the right. Resolves to {canvas, png()}. */
+  LS.homeSheet = function (el, homeJson, pictureUrl, link) {
+    var home = JSON.parse(homeJson), c = document.createElement('canvas');
+    c.width = W; c.height = H; c.className = 'pl-canvas'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Sheet of ' + home.title);
+    return Promise.all([picture(pictureUrl), picture(home.brand && home.brand.logo), link ? loadQR() : null, document.fonts && document.fonts.ready]).then(function (got) {
+      var x = c.getContext('2d'), tbx = W - M - TB, X0 = tbx + 40, maxW = TB - 80, y = M + 70;
+      x.fillStyle = '#fffcf7'; x.fillRect(0, 0, W, H);
+      if (got[0]) x.drawImage(got[0], M + 4, M + 4, tbx - M - 8, H - 2 * M - 8);
+      x.fillStyle = PAPER; x.fillRect(tbx, M, TB, H - 2 * M);
+      x.strokeStyle = INK; x.lineWidth = 4; x.strokeRect(M, M, W - 2 * M, H - 2 * M);
+      x.lineWidth = 2; x.beginPath(); x.moveTo(tbx, M); x.lineTo(tbx, H - M); x.stroke();
+      x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      y = letterhead(x, home.brand, got[1], X0, y, maxW);
+      x.fillStyle = INK; x.font = font(600, 52, 'serif'); wrap(x, home.title, maxW).slice(0, 3).forEach(function (l) { x.fillText(l, X0, y); y += 60; });
+      x.fillStyle = MUTED; x.font = font(500, 26, 'sans');
+      x.fillText(home.rooms.length + (home.rooms.length === 1 ? ' room' : ' rooms') + ' · ' + new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), X0, y); y += 60;
+      var total = 0, max = Math.floor((H - M - 480 - y) / 62), more = home.rooms.length - max;
+      home.rooms.forEach(function (r, i) {
+        total += +r.area || 0;
+        if (i >= max) return;
+        x.fillStyle = INK; x.font = font(600, 26, 'sans'); var name = r.title; while (name.length > 3 && x.measureText(name).width > maxW - 150) name = name.slice(0, -2);
+        x.fillText(name === r.title ? name : name + '…', X0, y);
+        x.font = font(600, 26, 'mono'); x.textAlign = 'right'; x.fillText(r.area ? LS.fmtArea(r.area) : '', X0 + maxW, y); x.textAlign = 'left';
+        x.fillStyle = MUTED; x.font = font(500, 20, 'mono'); if (r.size) x.fillText(LS.fmtLen(r.size[0]) + ' × ' + LS.fmtLen(r.size[1]) + ' × ' + LS.fmtLen(r.size[2]) + ' high', X0, y + 26);
+        y += 62;
+      });
+      if (more > 0) { x.fillStyle = MUTED; x.font = font(500, 22, 'sans'); x.fillText('+ ' + more + ' more', X0, y); y += 40; }
+      x.strokeStyle = INK; x.beginPath(); x.moveTo(X0, y - 20); x.lineTo(X0 + maxW, y - 20); x.stroke(); y += 24;
+      x.fillStyle = INK; x.font = font(600, 28, 'sans'); x.fillText('Floor in all', X0, y); x.font = font(600, 32, 'mono'); x.textAlign = 'right'; x.fillText(LS.fmtArea(total), X0 + maxW, y); x.textAlign = 'left'; y += 40;
+      x.fillStyle = MUTED; x.font = font(500, 20, 'sans');
+      wrap(x, 'Estimates, not a survey. The rooms were placed by hand. Walls between them are not included.', maxW).forEach(function (l) { x.fillText(l, X0, y); y += 27; });
+      qrBlock(x, got[2], link, X0, maxW, 'See it in 3D');
+      x.fillStyle = MUTED; x.font = font(500, 20, 'sans'); x.textAlign = 'left'; x.fillText('Made with Logsteps · logsteps.com', X0, H - M - 24);
+      el.innerHTML = ''; el.appendChild(c);
+      return { canvas: c, png: function () { return c.toDataURL('image/png'); } };
+    });
+  };
+
   LS.planSheet = function (el, scanJson, opts) {
     var scan = typeof scanJson === 'string' ? JSON.parse(scanJson) : scanJson;
     opts = opts || {};
@@ -69,10 +147,10 @@
       if (st.dead) return false;
       small.textContent = 'Drawing the floor plan…';
       prepare(g);
-      return Promise.all([loadQR(), document.fonts && document.fonts.ready ? document.fonts.ready.catch(function () {}) : null]);
+      return Promise.all([loadQR(), document.fonts && document.fonts.ready ? document.fonts.ready.catch(function () {}) : null, picture(scan.brand && scan.brand.logo)]);
     }).then(function (res) {
       if (st.dead || res === false) return false;
-      st.qr = res[0];
+      st.qr = res[0]; st.logo = res[2];
       bin();
       draw();
       load.remove();
@@ -174,13 +252,6 @@
     }
 
     /* ------------------------------------------------ drawing */
-    function font(weight, px, fam) { return weight + ' ' + px + 'px ' + (fam === 'mono' ? '"JetBrains Mono", ui-monospace, monospace' : fam === 'serif' ? 'Fraunces, Georgia, serif' : '"Work Sans", system-ui, sans-serif'); }
-    function wrap(x, text, maxW) {
-      var words = String(text || '').split(/\s+/), lines = [], line = '';
-      words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; });
-      if (line) lines.push(line);
-      return lines;
-    }
     function dim(x, x1, y1, x2, y2, text, color) {   /* an architect's dimension line: ticks at both ends, the length on it */
       var ang = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
       x.save();
@@ -299,6 +370,7 @@
     function titleBlock(x, tbx, sc) {
       var X0 = tbx + 40, maxW = TB - 80, y = M + 70, B = bins;
       x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      y = letterhead(x, scan.brand, st.logo, X0, y, maxW);
       x.fillStyle = INK; x.font = font(600, 52, 'serif');
       wrap(x, scan.title || 'Room', maxW).slice(0, 3).forEach(function (line) { x.fillText(line, X0, y); y += 60; });
       x.fillStyle = MUTED; x.font = font(500, 26, 'sans');
@@ -330,12 +402,12 @@
       var ref = scan.scale_ref || {}, src = scan.scale_source;
       var note = src === 'phone' ? 'Scale corrected on a phone from “' + (ref.label || 'a length') + '”' + (ref.real ? ' (' + LS.fmtLen(ref.real) + ')' : '') + '.'
         : src === 'height' ? 'Scale from the phone height given at capture (about ' + LS.fmtLen(ref.real || 1.4) + ').'
-        : src === 'calibrated' ? 'Scale calibrated in Studio against a known length.'
+        : src === 'calibrated' ? 'Scale set in Studio from a known length.'
         : src === 'import' ? 'Scale from the imported 3D file.'
-        : src === 'demo' ? 'Sample room: sizes are exact.'
+        : src === 'demo' ? 'Example room made on a computer.'
         : 'Scale estimated from the phone height (1.40 m assumed). Check key sizes with a tape.';
       x.fillStyle = MUTED; x.font = font(500, 22, 'sans');
-      wrap(x, note + ' Walls cut at ' + LS.fmtLen(st.cut) + ' to ' + LS.fmtLen(st.cut + 0.9) + '. Sizes ≈.', maxW).forEach(function (line) { x.fillText(line, X0, y); y += 30; });
+      wrap(x, note + ' Walls cut at ' + LS.fmtLen(st.cut) + ' to ' + LS.fmtLen(st.cut + 0.9) + (src === 'demo' ? '.' : src === 'import' ? '. Not a survey.' : '. Estimates from phone video, not a survey.'), maxW).forEach(function (line) { x.fillText(line, X0, y); y += 30; });
       y += 18;
       /* pin legend */
       var pins = scan.annotations || [], qrTop = H - M - 300;
@@ -354,22 +426,7 @@
         if (j < pins.length) { x.fillStyle = MUTED; x.fillText('+ ' + (pins.length - j) + ' more on the 3D room', X0 + 44, y); }
       }
       /* QR code + short link (shared rooms only) */
-      var link = opts.link || '';
-      if (link && st.qr) {
-        try {
-          var q = st.qr(0, 'M'); q.addData(link); q.make();
-          var cnt = q.getModuleCount(), size = 200, cellPx = Math.floor(size / cnt), qs = cellPx * cnt, qx = X0, qy = H - M - 40 - qs - 60;
-          x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, qs + 24, qs + 24);
-          x.fillStyle = INK;
-          for (var r = 0; r < cnt; r++) for (var c = 0; c < cnt; c++) if (q.isDark(r, c)) x.fillRect(qx + c * cellPx, qy + r * cellPx, cellPx, cellPx);
-          x.font = font(600, 24, 'sans'); x.fillText('Walk through it in 3D', qx + qs + 30, qy + 40);
-          x.fillStyle = MUTED; x.font = font(500, 20, 'mono');
-          wrap(x, link.replace(/^https?:\/\//, ''), maxW - qs - 30).slice(0, 4).forEach(function (l, li) { x.fillText(l, qx + qs + 30, qy + 80 + li * 26); });
-        } catch (e) { console.warn('qr', e); }
-      } else if (link) {
-        x.fillStyle = INK; x.font = font(600, 24, 'sans'); x.fillText('Walk through it in 3D:', X0, H - M - 130);
-        x.fillStyle = MUTED; x.font = font(500, 20, 'mono'); wrap(x, link.replace(/^https?:\/\//, ''), maxW).slice(0, 3).forEach(function (l, li) { x.fillText(l, X0, H - M - 98 + li * 26); });
-      }
+      qrBlock(x, st.qr, opts.link || '', X0, maxW, 'Walk through it in 3D');
       x.fillStyle = MUTED; x.font = font(500, 20, 'sans');
       x.fillText('Made with Logsteps · logsteps.com', X0, H - M - 24);
     }

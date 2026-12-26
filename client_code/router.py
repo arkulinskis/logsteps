@@ -23,6 +23,10 @@ PAGES = {
     "scan": ("user", "Room"),
     "s": (None, "Shared room"),
     "plan": (None, "Floor plan"),
+    "place": ("user", "Home"),
+    "h": (None, "Shared home"),
+    "compare": ("user", "Before and after"),
+    "c": (None, "Before and after"),
     "studio": ("user", "Studio"),
     "profile": ("user", "Your profile"),
     "admin": ("admin", "Admin"),
@@ -61,6 +65,12 @@ def _form(name):
     if name == "plan":
         from .Pages.Plan import Plan
         return Plan
+    if name in ("place", "h"):
+        from .Pages.Place import Place
+        return (lambda args: Place(args=args, visitor=True)) if name == "h" else Place
+    if name in ("compare", "c"):
+        from .Pages.Compare import Compare
+        return (lambda args: Compare(args=args, visitor=True)) if name == "c" else Compare
     if name == "profile":
         from .Pages.Profile import Profile
         return Profile

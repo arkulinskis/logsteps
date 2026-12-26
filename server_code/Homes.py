@@ -292,8 +292,8 @@ def update_home(home_id, changes):
     rooms = [dict(e) for e in h["rooms"] or []]
     if changes.get("remove"):
         rooms = [e for e in rooms if e.get("scan") != changes["remove"]]
-    place = changes.get("place") if isinstance(changes.get("place"), dict) else {}
-    show = changes.get("show") if isinstance(changes.get("show"), dict) else {}
+    place: dict = changes["place"] if isinstance(changes.get("place"), dict) else {}
+    show: dict = changes["show"] if isinstance(changes.get("show"), dict) else {}
     for e in rooms:
         p = place.get(e.get("scan"))
         if isinstance(p, dict):
