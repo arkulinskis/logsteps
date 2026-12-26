@@ -122,7 +122,28 @@
     }
     return seen ? good / seen : 0;
   }
-  LS.alignScore = function (posA, kA, posB, kB, al) { var A = sample(posA, kA, 26000), B = sample(posB, kB, 14000); return agree(field(A), B, al); };
+  /* Two walks guess the size from the phone's height, so one scan is often a few percent bigger than the other. -> alignRooms'
+     answer + k: what to multiply the second scan by. k stays 1 unless another size clearly fits better. */
+  LS.fitRooms = function (posA, kA, posB, kB) {
+    var one = LS.alignRooms(posA, kA, posB, kB), best = one; one.k = 1;
+    if (one.score > 0.93) return one;
+    function box(s, a) {
+      var g = a * Math.PI / 180, c = Math.cos(g), t = Math.sin(g), xs = [], zs = [], ys = [], by = function (p, q) { return p - q; };
+      for (var i = 0; i < s.n; i++) { xs.push(s.p[i * 3] * c + s.p[i * 3 + 2] * t); zs.push(-s.p[i * 3] * t + s.p[i * 3 + 2] * c); ys.push(s.p[i * 3 + 1]); }
+      return [xs, zs, ys].map(function (v) { v.sort(by); return pct(v, 0.985) - pct(v, 0.015); });
+    }
+    var A = box(sample(posA, kA, 9000), 0), B = box(sample(posB, kB, 9000), one.a), tried = {};
+    function attempt(k) {
+      k = Math.round(k * 200) / 200; if (k < 0.75 || k > 1.33 || tried[k] || k === 1) return; tried[k] = 1;
+      var w = LS.alignRooms(posA, kA, posB, kB * k); w.k = k; if (w.score > best.score) best = w;
+    }
+    /* the room turned a quarter would swap the sides, so each side is compared with both */
+    var ks = [A[2] / B[2], A[0] / B[0], A[1] / B[1]]; ks.forEach(attempt);
+    [0.95, 1.05].forEach(function (f) { attempt(f); });
+    if (best.k !== 1) { var c = best.k; [-0.03, -0.015, 0.015, 0.03].forEach(function (d) { attempt(c + d); }); c = best.k; attempt(c - 0.005); attempt(c + 0.005); }
+    return best.score > one.score + 0.05 ? best : one;
+  };
+  LS.alignScore = function (posA, kA, posB, kB, al) { var A = sample(posA, kA, 26000), B = sample(posB, kB * (al.k || 1), 14000); return agree(field(A), B, al); };
 
   /* pa, pb: points already in the same frame, in metres. -> {newPts: Uint8Array over pb, gonePts: over pa, list: [...]} */
   LS.findChanges = function (pa, pb, tol) {
@@ -201,7 +222,7 @@
       T = window.THREE;
       [ga, gb].forEach(function (g) { g.setIndex(null); });
       var auto = !al, r;
-      if (auto) { r = LS.alignRooms(ga.attributes.position.array, kA, gb.attributes.position.array, kB); al = { a: r.a, x: r.x, z: r.z, y: r.y }; h.score = r.score; }
+      if (auto) { r = LS.fitRooms(ga.attributes.position.array, kA, gb.attributes.position.array, kB); al = { a: r.a, x: r.x, z: r.z, y: r.y, k: r.k }; h.score = r.score; }
       else h.score = LS.alignScore(ga.attributes.position.array, kA, gb.attributes.position.array, kB, al);
       h.auto = auto;
       V = h.v = new LS.Viewer(viewEl, { path: pair.before.path, background: getComputedStyle(document.documentElement).getPropertyValue('--c-stage').trim() || '#2a231e' });
@@ -213,10 +234,10 @@
       put(); V.paint = paint; V.fit();
       V.grid.visible = true;
       parts(); bar(); setLook('slide'); load.done();
-      if (hooks.ready) hooks.ready(JSON.stringify({ score: h.score, auto: h.auto }));
+      if (hooks.ready) hooks.ready(JSON.stringify({ score: h.score, auto: h.auto, k: al.k || 1 }));
     }
     function put() {
-      B.group.rotation.y = al.a * Math.PI / 180; B.group.scale.setScalar(kB / kA); B.group.position.set(al.x / kA, al.y / kA, al.z / kA);
+      B.group.rotation.y = al.a * Math.PI / 180; B.group.scale.setScalar(kB * (al.k || 1) / kA); B.group.position.set(al.x / kA, al.y / kA, al.z / kA);
       B.group.updateMatrixWorld(true); if (V) V.needs = true;
     }
 
@@ -262,12 +283,12 @@
     function world() {   /* both rooms' points in the first room's frame, in metres */
       var a = V.layers.points.geom.attributes.position.array, b = B.geom.attributes.position.array, pa = new Float32Array(a.length), pb = new Float32Array(b.length), i;
       for (i = 0; i < a.length; i++) pa[i] = a[i] * kA;
-      var r = al.a * Math.PI / 180, c = Math.cos(r), t = Math.sin(r);
-      for (i = 0; i < b.length; i += 3) { pb[i] = (b[i] * c + b[i + 2] * t) * kB + al.x; pb[i + 1] = b[i + 1] * kB + al.y; pb[i + 2] = (-b[i] * t + b[i + 2] * c) * kB + al.z; }
+      var r = al.a * Math.PI / 180, c = Math.cos(r), t = Math.sin(r), kk = kB * (al.k || 1);
+      for (i = 0; i < b.length; i += 3) { pb[i] = (b[i] * c + b[i + 2] * t) * kk + al.x; pb[i + 1] = b[i + 1] * kk + al.y; pb[i + 2] = (-b[i] * t + b[i + 2] * c) * kk + al.z; }
       return [pa, pb];
     }
     function changes() {
-      var key = [al.a, al.x, al.z, al.y, h.tol].join('|');
+      var key = [al.k, al.a, al.x, al.z, al.y, h.tol].join('|');
       if (key !== foundFor) {
         var w = world(); found = LS.findChanges(w[0], w[1], h.tol); foundFor = key;
         var gp = [], gc = [], pos = V.layers.points.geom.attributes.position.array;
@@ -323,7 +344,7 @@
         '<div class="cm-line-up"><p>Blue is before, orange is after. Drag the orange room until the walls meet.</p><div class="ui-row">' +
         '<button class="ui-btn sm" data-t="-90">Turn 90° left</button><button class="ui-btn sm" data-t="-1">1° left</button><button class="ui-btn sm" data-t="1">1° right</button><button class="ui-btn sm" data-t="90">Turn 90° right</button>' +
         ['Left:-0.05:0', 'Right:0.05:0', 'Up:0:-0.05', 'Down:0:0.05'].map(function (s) { var p = s.split(':'); return '<button class="ui-btn sm" data-n="' + p[1] + ',' + p[2] + '">' + p[0] + ' 5 cm</button>'; }).join('') +
-        '<button class="ui-btn sm" data-auto>' + ic('refresh') + 'Automatic</button><span class="grow"></span><button class="ui-btn sm ghost" data-cancel>Cancel</button><button class="ui-btn sm primary" data-save>' + (pair.can_edit ? 'Save' : 'Done') + '</button></div></div>';
+        '<button class="ui-btn sm" data-k="0.99">1% smaller</button><button class="ui-btn sm" data-k="1.01">1% bigger</button><button class="ui-btn sm" data-auto>' + ic('refresh') + 'Automatic</button><span class="grow"></span><button class="ui-btn sm ghost" data-cancel>Cancel</button><button class="ui-btn sm primary" data-save>' + (pair.can_edit ? 'Save' : 'Done') + '</button></div></div>';
       barEl.onclick = function (e) {
         var b = e.target.closest('button'); if (!b || !h.v) return;
         var g = function (n) { return b.getAttribute(n); };
@@ -332,11 +353,12 @@
         else if (b.hasAttribute('data-lineup')) lineup();
         else if (g('data-t')) turnBy(-g('data-t'));
         else if (g('data-n')) { var n = g('data-n').split(','); al.x += +n[0]; al.z += +n[1]; put(); }
-        else if (b.hasAttribute('data-auto')) { var r = LS.alignRooms(V.layers.points.geom.attributes.position.array, kA, B.geom.attributes.position.array, kB); al = { a: r.a, x: r.x, z: r.z, y: r.y }; put(); }
+        else if (g('data-k')) { al.k = Math.max(0.7, Math.min(1.4, (al.k || 1) * g('data-k'))); put(); }
+        else if (b.hasAttribute('data-auto')) { var r = LS.fitRooms(V.layers.points.geom.attributes.position.array, kA, B.geom.attributes.position.array, kB); al = { a: r.a, x: r.x, z: r.z, y: r.y, k: r.k }; put(); }
         else if (b.hasAttribute('data-cancel')) { al = h.keep; put(); setLook('slide'); }
         else if (b.hasAttribute('data-save')) {
           h.score = LS.alignScore(V.layers.points.geom.attributes.position.array, kA, B.geom.attributes.position.array, kB, al); setLook('slide');
-          if (hooks.ready) hooks.ready(JSON.stringify({ score: h.score, auto: false }));
+          if (hooks.ready) hooks.ready(JSON.stringify({ score: h.score, auto: false, k: al.k || 1 }));
           if (pair.can_edit && hooks.align) hooks.align(JSON.stringify(al));
         } else if (b.hasAttribute('data-shot')) shot();
       };

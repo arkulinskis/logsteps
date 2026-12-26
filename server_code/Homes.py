@@ -356,7 +356,7 @@ def get_shared_compare(token):
 
 @anvil.server.callable(require_user=True)
 def update_compare(compare_id, changes):
-    """changes: title, notes, shared, align {a, x, z, y} (or None: line up automatically again), swap (True)."""
+    """changes: title, notes, shared, align {a, x, z, y, k} (or None: line up automatically again), swap (True)."""
     me = C.require_user()
     c = _mine("compares", compare_id, me)
     if c is None:
@@ -371,7 +371,8 @@ def update_compare(compare_id, changes):
         c["notes"] = C.text(changes["notes"], 1000, multiline=True)
     if "align" in changes:
         al = changes["align"]
-        c["align"] = {"a": _f(al.get("a"), 1e6) % 360, "x": _f(al.get("x")), "z": _f(al.get("z")), "y": _f(al.get("y"))} if isinstance(al, dict) else None
+        c["align"] = {"a": _f(al.get("a"), 1e6) % 360, "x": _f(al.get("x")), "z": _f(al.get("z")), "y": _f(al.get("y")),
+                      "k": max(0.7, min(1.4, _f(al.get("k") or 1)))} if isinstance(al, dict) else None
     if changes.get("swap"):
         c.update(before=c["after"], after=c["before"], align=None)
     if "shared" in changes:

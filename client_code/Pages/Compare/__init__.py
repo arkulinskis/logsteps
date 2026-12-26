@@ -65,7 +65,11 @@ class Compare(CompareTemplate):
         score = round(100 * float((info or {}).get("score") or 0))
         how = "Lined up automatically" if (info or {}).get("auto") else "Lined up by hand"
         tail = "" if score >= 70 else ". Are these two scans of the same room? If they are, use Line up to move the second one yourself" if score < 45 else ". That's low: check the walls meet, or use Line up to move the second scan yourself"
-        self.match_text.text = "%s: %d%% of the second scan lies on the first%s." % (how, score, tail)
+        k = float((info or {}).get("k") or 1)
+        size = "" if abs(k - 1) < 0.004 else (" The after scan came out about %d%% %s than the before scan, so it is shown resized to match. "
+                                              "Fix the size on both rooms with a door to see which one was right." % (
+                                                  max(1, round(abs(1 / k - 1) * 100)), "smaller" if k > 1 else "bigger"))
+        self.match_text.text = "%s: %d%% of the second scan lies on the first%s.%s" % (how, score, tail, size)
 
     @handle("view", "changes")
     def view_changes(self, rows=None, **event_args):
