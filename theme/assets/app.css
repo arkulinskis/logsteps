@@ -1276,7 +1276,7 @@ pre.ad-code { margin: 8px 0 12px; }
 .gr-txt span { font-family: var(--font-body); font-size: .9rem; }
 .ch-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 600 .85rem/1 var(--font-mono); flex: none; background: #ff7a3d; color: #2a1208; } .ch-row.gone .ch-n { background: #5aa9ff; color: #06223f; }
 .ch-edit { display: flex; gap: 8px; align-items: center; padding: 0 6px 12px 48px; border-bottom: 1px solid var(--c-line); } .ch-host:has(.ch-edit:not([style*="none"])) .ch-row { border-bottom: 0; }
-.ch-edit > *:first-child { flex: 1 1 auto; min-width: 0; } .ch-edit input { width: 100%; min-height: 44px; } .ch-edit button { min-height: 44px; white-space: nowrap; }
+.ch-edit > * { flex: none; min-width: 116px; } .ch-edit > *:first-child { flex: 1 1 0; min-width: 0; } .ch-edit input { width: 100%; min-height: 44px; } .ch-edit button, .ch-edit button * { white-space: nowrap; } .ch-edit button { min-height: 44px; }
 .ch-host.out .gr-txt b { color: var(--c-muted); font-weight: 500; } .ch-host.out .ch-n { background: var(--c-line); }
 .pk-list { max-height: 260px; overflow: auto; } .pk-row { padding: 10px 2px; min-height: 44px; border-bottom: 1px solid var(--c-line); }
 .pc-sheet { padding-top: 36px; } .pc-sheet .pl-tools-main { padding-bottom: 12px; }

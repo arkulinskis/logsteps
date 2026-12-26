@@ -146,10 +146,10 @@
       /* from the bottom up: what has to be there, then the list and the notes share the rest */
       var end = H - M - 24 - (link ? 330 : 40);
       x.font = font(500, 20, 'sans');
-      var small = wrap(x, 'This helps two people talk about a room. It isn\'t proof. Sizes are estimates from ordinary video. Differences under ' + LS.fmtLen(p.tol) + ' are left out, and small damage such as a scratch doesn\'t show.', maxW);
+      var small = wrap(x, (p.score < 0.7 ? 'Only ' + Math.round(p.score * 100) + '% of the second scan lies on the first, so read this with care. ' : '') + 'This helps two people talk about a room. It isn\'t proof. Sizes are estimates from ordinary video. Differences under ' + LS.fmtLen(p.tol) + ' are left out, and small damage such as a scratch doesn\'t show.', maxW);
       end -= small.length * 27; x.fillStyle = MUTED; small.forEach(function (l, i) { x.fillText(l, X0, end + 24 + i * 27); }); end -= 30;
       x.font = font(500, 23, 'sans');
-      var notes = pair.notes ? wrap(x, pair.notes, maxW) : [], keep = notes.length ? Math.min(notes.length, 7) * 31 + 60 : 0;
+      var notes = pair.notes ? wrap(x, pair.notes, maxW) : [], keep = notes.length ? Math.min(notes.length, 7) * 31 + 72 : 0;
       x.fillStyle = INK; x.font = font(600, 28, 'sans'); x.fillText(p.list.length ? 'What changed' : 'No changes over ' + LS.fmtLen(p.tol), X0, y); y += 42;
       var fits = Math.max(1, Math.floor((end - keep - y) / 60)), show = p.list.length > fits ? fits - 1 : p.list.length;
       p.list.slice(0, show).forEach(function (f, i) {
@@ -160,7 +160,7 @@
       });
       if (show < p.list.length) { x.fillStyle = MUTED; x.font = font(500, 21, 'sans'); x.fillText('+ ' + (p.list.length - show) + ' more, in the 3D view', X0, y + 4); y += 44; }
       if (notes.length) {
-        var room = Math.max(1, Math.floor((end - y - 44) / 31)); y += 10;
+        y += 22; var room = Math.max(1, Math.floor((end - y - 36) / 31));
         x.fillStyle = INK; x.font = font(600, 28, 'sans'); x.fillText('Notes', X0, y); y += 36; x.font = font(500, 23, 'sans');
         if (notes.length > room) notes = notes.slice(0, room - 1).concat(['(more in the 3D view)']);
         notes.forEach(function (l) { x.fillText(l, X0, y); y += 31; });

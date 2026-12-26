@@ -29,7 +29,7 @@ class ChangeRow(ChangeRowTemplate):
         name = self.item.get("name")
         size = "about " + ls.fmt_box(self.item.get("w"), self.item.get("d"), self.item.get("h"))
         self.dom_nodes["title"].textContent = name or self.where
-        self.dom_nodes["size"].textContent = "Left out. " + size if self.item.get("out") else "%s, %s" % (self.where, size) if name else size
+        self.dom_nodes["size"].textContent = "Left out, " + size if self.item.get("out") else "%s, %s" % (self.where, size) if name else size
 
     def row_click(self, event):
         self.parent.raise_event("x-look", i=int(self.item["i"]))
