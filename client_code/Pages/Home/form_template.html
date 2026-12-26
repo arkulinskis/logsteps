@@ -11,12 +11,31 @@
           <a class="ui-btn primary" href="#capture"><i class="ic ic-camera"></i>New scan</a>
         </div>
       </div>
-      <div class="lb-stats">
-        <div class="lb-stat"><anvil-component type="Label" name="n_scans" prop:role='["stat-b"]'></anvil-component><span>rooms</span></div>
-        <div class="lb-stat"><anvil-component type="Label" name="n_ready" prop:role='["stat-b"]'></anvil-component><span>ready in 3D</span></div>
-        <div class="lb-stat"><anvil-component type="Label" name="n_points" prop:role='["stat-b"]'></anvil-component><span>points captured</span></div>
-        <div class="lb-stat"><anvil-component type="Label" name="n_shared" prop:role='["stat-b"]'></anvil-component><span>shared</span></div>
+      <div class="lb-shelf" anvil:name="shelf_part">
+        <anvil-component type="Logsteps.Components.RoomTable" name="shelf" prop:mode="shelf"></anvil-component>
+        <div class="lb-shelf-side">
+          <anvil-component type="Label" name="s_title" prop:role='["pc-h2"]'></anvil-component>
+          <anvil-component type="Label" name="s_size" prop:role='["lb-dims"]'></anvil-component>
+          <anvil-component type="Label" name="s_note" prop:role='["fine-print"]'></anvil-component>
+          <a class="ui-btn primary" anvil:name="s_open" href="#home"><i class="ic ic-walk"></i>Step inside</a>
+          <div class="ui-row">
+            <anvil-component type="Button" name="s_prev" prop:text="Previous" prop:role='["btn", "btn-sm", "ic-back"]'></anvil-component>
+            <anvil-component type="Button" name="s_next" prop:text="Next" prop:role='["btn", "btn-sm", "ic-arrow"]'></anvil-component>
+            <anvil-component type="Button" name="s_turn" prop:text="Turn it" prop:role='["btn", "btn-sm", "ic-rotate"]'></anvil-component>
+          </div>
+        </div>
       </div>
+      <section class="lb-together" anvil:name="together_part">
+        <div class="lb-tog-head"><h2 class="pc-h2">Rooms together</h2>
+          <div class="ui-row">
+            <anvil-component type="Button" name="new_home" prop:text="Put rooms together" prop:role='["btn", "btn-sm", "ic-home"]'></anvil-component>
+            <anvil-component type="Button" name="new_compare" prop:text="Compare before and after" prop:role='["btn", "btn-sm", "ic-layers"]'></anvil-component>
+          </div>
+        </div>
+        <anvil-component type="RepeatingPanel" name="groups_list" prop:item_template="Logsteps.Items.GroupRow" prop:role='["lb-groups"]'></anvil-component>
+        <p class="muted small" anvil:name="no_groups">Place your rooms next to each other and share the whole home with one link, or lay two scans of one room over each other to see what changed. Try <a href="#h/example">an example home</a> or <a href="#c/example">an example before and after</a>.</p>
+      </section>
+      <h2 class="pc-h2 lb-all">All scans</h2>
       <div class="lb-bar">
         <div class="ui-seg" role="group" aria-label="Show">
           <anvil-component type="Button" name="f_all" prop:text="All" prop:role='["seg"]'></anvil-component>
@@ -26,6 +45,7 @@
         </div>
         <div class="lb-station" anvil:name="station"><i class="lb-dot"></i><anvil-component type="Label" name="station_text"></anvil-component></div>
       </div>
+      <anvil-component type="Label" name="station_note" prop:role='["fine-print", "lb-wait"]'></anvil-component>
       <anvil-component type="RepeatingPanel" name="cards" prop:item_template="Logsteps.Items.ScanCard" prop:role='["ls-grid"]'></anvil-component>
       <div class="ui-empty" anvil:name="empty">
         <i class="ic ic-cube"></i>
@@ -33,7 +53,7 @@
         <anvil-component type="Label" name="empty_text"></anvil-component>
         <a class="ui-btn primary" href="#capture"><i class="ic ic-camera"></i>New scan</a>
       </div>
-      <details class="ui-card lb-tips" anvil:dom-node="tips">
+      <details class="lb-tips" anvil:dom-node="tips">
         <summary><i class="ic ic-bulb"></i>Four tips for a great scan</summary>
         <div class="lb-tip-grid">
           <div class="lb-tip"><span class="n">1</span><b>Light it up</b><p>Open the curtains and switch the lights on. Dark corners come out patchy.</p></div>

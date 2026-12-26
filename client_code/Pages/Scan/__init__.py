@@ -3,15 +3,15 @@ from anvil import *
 from anvil.js import window
 
 from ._anvil_designer import ScanTemplate
-from ... import ls, router, state
+from ... import groups, ls, router, state
 
-STEPS = [("upload", "Frames uploaded"), ("clock", "In the queue"), ("cpu", "Reconstructing with lingbot-map"),
+STEPS = [("upload", "Frames uploaded"), ("clock", "In the queue"), ("cpu", "Working out the room in 3D"),
          ("layers", "Cleaning up and building the surface"), ("cube", "Ready to explore")]
-SCALE_NOTE = {"calibrated": "Calibrated in Studio: measurements are exact to the reference you gave.",
+SCALE_NOTE = {"calibrated": "Scaled in Studio from a length you know. Check key sizes with a tape measure.",
               "import": "Sizes come from the imported file.",
-              "demo": "A sample room: its sizes are exact."}
-ESTIMATE_NOTE = ("Sizes are estimated from how high your phone was held. To make them exact, measure something you know "
-                 "(a door is about 2.03 m high) and tap “It's really…”.")
+              "demo": "A sample room, made on a computer."}
+ESTIMATE_NOTE = ("Estimated from how high your phone was held: 10 cm higher or lower than we assumed changes every size by about "
+                 "7%. To correct it, measure something you know (a door is about 2.03 m high) and tap “It's really…”.")
 
 
 class Scan(ScanTemplate):
@@ -35,6 +35,9 @@ class Scan(ScanTemplate):
         state.set_control_attr(self.link_box, "aria-label", "Share link")
         state.set_control_attr(self.notes_box, "aria-label", "Notes")
         state.set_control_attr(self.link_box, "readonly", "readonly")
+        self.ticks = {k: self.dom_nodes["share_" + k] for k in ("preview", "footage", "search")}
+        for node in self.ticks.values():
+            node.addEventListener("change", self._share_ticked)
         self.title_edit.visible = False
         self.pins.add_event_handler("x-edit-pin", self._edit_pin)
         self.versions.add_event_handler("x-use", self._use_version)
@@ -144,12 +147,13 @@ class Scan(ScanTemplate):
         s = self.scan
         st = s.get("station") or {}
         progress = s.get("progress") or 0
-        self.w_stage.text = s.get("stage") or "Waiting for the scan station"
+        self.w_stage.text = s.get("stage") or "Waiting for the scan computer"
         self.w_bar.style["width"] = "%d%%" % max(3, round(progress * 100))
         if st.get("online"):
-            self.w_station.text = "✓ The scan station is online" + (" (%s)" % st["gpu"] if st.get("gpu") else "") + "."
+            self.w_station.text = "The scan computer is on" + (" (%s)" % st["gpu"] if st.get("gpu") else "") + "."
         else:
-            self.w_station.text = "The scan station is offline right now. Your scan waits safely in the queue and starts as soon as it's back."
+            self.w_station.text = ("The scan computer is switched off right now. Your scan isn't lost: it waits in the queue and starts by itself when "
+                                   "the computer is back on. We can't say when, it can be hours or even days.")
         now = 1 if s["status"] == "queued" else 2 if progress < 0.6 else 3 if progress < 0.9 else 4
         rows = []
         for i, (icon, text) in enumerate(STEPS):
@@ -203,7 +207,7 @@ class Scan(ScanTemplate):
         self.kv_ms.text = "%d s" % round((s.get("process_ms") or 0) / 1000)
         self._draw_pins()
         self.add_pin.visible = edit
-        self.share_card.visible = edit
+        self.share_card.visible = self.together.visible = edit
         if edit:
             self._draw_share()
         state.set_attr(self.studio_link, "href", router.href("studio", s["id"]))
@@ -239,7 +243,7 @@ class Scan(ScanTemplate):
             real = " (%s)" % ls.fmt_len(ref["real"]) if ref.get("real") else ""
             self.scale_note.text = "Corrected on your phone from “%s”%s." % (ref.get("label") or "a length", real)
         elif src == "height":
-            self.scale_note.text = ("Sized from the phone height you gave (about %s). For exact sizes, measure a door and tap "
+            self.scale_note.text = ("Sized from the phone height you gave (about %s). To get closer, measure a door and tap "
                                     "“It's really…”." % ls.fmt_len(ref.get("real") or 1.4))
         else:
             self.scale_note.text = SCALE_NOTE.get(src, ESTIMATE_NOTE)
@@ -473,7 +477,7 @@ class Scan(ScanTemplate):
 
     # ---- sharing
     def _share_url(self):
-        return window.location.origin + window.location.pathname + "#s/" + self.scan["token"]
+        return str(window.location.origin) + "/room/" + self.scan["token"]
 
     def _draw_share(self):
         s = self.scan
@@ -485,8 +489,34 @@ class Scan(ScanTemplate):
         self.link_box.text = self._share_url()
         self.send_button.visible = bool(ls.LS.canShare())
         state.set_attr(self.see_link, "href", router.href("s", s["token"]))
+        share = s.get("share") or {}
+        for key, node in self.ticks.items():
+            node.checked = bool(share.get(key))
+        self.tick_footage.visible = bool(s.get("frames"))
+        self.tick_search.visible = v == "public"
         self.link_note.text = ("Anyone with the link can open it, and it shows in Explore." if v == "public"
                                else "Anyone with the link can open it, even without an account.")
+
+    def _share_ticked(self, event):
+        r = state.call("update_scan", self.scan["id"], {"share": {k: bool(n.checked) for k, n in self.ticks.items()}})
+        if r:
+            self.scan = r["scan"]
+            state.toast("Saved", "ok")
+        self._draw_share()
+
+    def _library(self):
+        d = state.call("get_library")
+        return d["scans"] if d else []
+
+    @handle("compare_button", "click")
+    def compare_button_click(self, **event_args):
+        groups.new_compare(self._library(), self.scan["id"])
+
+    @handle("home_button", "click")
+    def home_button_click(self, **event_args):
+        d = state.call("get_homes")
+        if d:
+            groups.new_home(sorted(self._library(), key=lambda s: s["id"] != self.scan["id"]), d["limits"])
 
     def _set_vis(self, v):
         r = state.call("update_scan", self.scan["id"], {"visibility": v})

@@ -44,7 +44,7 @@
             <div class="sc-bar"><i class="sc-bar-fill" anvil:name="w_bar"></i></div>
             <anvil-component type="Label" name="w_station" prop:role='["fine-print"]'></anvil-component>
             <anvil-component type="RepeatingPanel" name="steps" prop:item_template="Logsteps.Items.StepRow" prop:role='["sc-steps"]'></anvil-component>
-            <p class="small muted sc-close-note">You can close this page; the room appears in your library when it's ready.</p>
+            <p class="small muted sc-close-note">You can close this page or switch your phone off: the frames are saved, and the room appears in your list when it's ready.</p>
           </div>
           <dl class="sc-kv sc-kv-gap">
             <div class="kv-row"><dt>Frames</dt><dd><anvil-component type="Label" name="w_frames"></anvil-component></dd></div>
@@ -84,7 +84,7 @@
             </div>
           </div>
 
-          <div class="ui-card sc-card">
+          <div class="sc-card nd-side">
             <h2 class="sc-h"><i class="ic ic-cube"></i>Size</h2>
             <div class="sc-dims" anvil:name="dims">
               <div><anvil-component type="Label" name="dim_w" prop:role='["dim-b"]'></anvil-component><span anvil:dom-node="u_w">wide · m</span></div>
@@ -104,7 +104,7 @@
             </div>
           </div>
 
-          <div class="ui-card sc-card">
+          <div class="sc-card nd-side">
             <h2 class="sc-h"><i class="ic ic-ruler"></i>Measurements</h2>
             <anvil-component type="RepeatingPanel" name="measures_list" prop:item_template="Logsteps.Items.MeasureRow" prop:role='["sc-meas-list"]'></anvil-component>
             <anvil-component type="Label" name="no_measures" prop:role='["fine-print"]'></anvil-component>
@@ -114,14 +114,14 @@
             </div>
           </div>
 
-          <div class="ui-card sc-card">
+          <div class="sc-card nd-side">
             <h2 class="sc-h"><i class="ic ic-pin"></i>Pins</h2>
             <anvil-component type="RepeatingPanel" name="pins" prop:item_template="Logsteps.Items.PinRow" prop:role='["sc-pins"]'></anvil-component>
             <anvil-component type="Label" name="no_pins" prop:role='["fine-print"]'></anvil-component>
             <anvil-component type="Button" name="add_pin" prop:text="Add a pin" prop:role='["btn", "btn-sm", "ic-pinplus"]'></anvil-component>
           </div>
 
-          <div class="ui-card sc-card sc-share" anvil:name="share_card">
+          <div class="sc-card nd-side sc-share" anvil:name="share_card">
             <h2 class="sc-h"><i class="ic ic-link"></i>Share</h2>
             <div class="ui-seg" role="group" aria-label="Who can see it">
               <anvil-component type="Button" name="v_private" prop:text="Private" prop:role='["seg", "ic-lock"]'></anvil-component>
@@ -140,10 +140,24 @@
                 <anvil-component type="Button" name="newlink_button" prop:text="New link" prop:tooltip="The old link stops working" prop:role='["btn", "btn-sm", "btn-ghost", "ic-refresh"]'></anvil-component>
               </div>
               <anvil-component type="Label" name="link_note" prop:role='["fine-print"]'></anvil-component>
+              <div class="sc-ticks">
+                <label class="ui-check"><input type="checkbox" anvil:dom-node="share_preview"><span>Show a picture of the room when the link is pasted in a message</span></label>
+                <label class="ui-check" anvil:name="tick_footage"><input type="checkbox" anvil:dom-node="share_footage"><span>Include the camera footage from the walk. It can show more than the 3D room does</span></label>
+                <label class="ui-check" anvil:name="tick_search"><input type="checkbox" anvil:dom-node="share_search"><span>Let search engines list this room</span></label>
+              </div>
             </div>
           </div>
 
-          <div class="ui-card sc-card">
+          <div class="sc-card nd-side" anvil:name="together">
+            <h2 class="sc-h"><i class="ic ic-layers"></i>With other scans</h2>
+            <p class="small muted">See what changed since an earlier scan of this room, or place it next to your other rooms.</p>
+            <div class="ui-row">
+              <anvil-component type="Button" name="compare_button" prop:text="Before and after" prop:role='["btn", "btn-sm", "ic-layers"]'></anvil-component>
+              <anvil-component type="Button" name="home_button" prop:text="Put in a home" prop:role='["btn", "btn-sm", "ic-home"]'></anvil-component>
+            </div>
+          </div>
+
+          <div class="sc-card nd-side">
             <h2 class="sc-h"><i class="ic ic-edit"></i>Edit and download</h2>
             <a class="ui-btn primary block sc-studio" anvil:name="studio_link" href="#home"><i class="ic ic-brush"></i>Open in Studio</a>
             <p class="small muted sc-studio-note">Crop, clean, level the floor, calibrate the size and recolour, on a computer.</p>
@@ -155,17 +169,17 @@
             </div>
           </div>
 
-          <div class="ui-card sc-card sc-notes" anvil:name="notes_card">
+          <div class="sc-card nd-side sc-notes" anvil:name="notes_card">
             <h2 class="sc-h"><i class="ic ic-chat"></i>Notes</h2>
             <anvil-component type="TextArea" name="notes_box" prop:placeholder="Paint colours, what to buy, ideas…"></anvil-component>
           </div>
 
-          <div class="ui-card sc-card" anvil:name="versions_card">
+          <div class="sc-card nd-side" anvil:name="versions_card">
             <h2 class="sc-h"><i class="ic ic-history"></i>Versions</h2>
             <anvil-component type="RepeatingPanel" name="versions" prop:item_template="Logsteps.Items.VersionRow" prop:role='["sc-vers"]'></anvil-component>
           </div>
 
-          <div class="ui-card sc-card" anvil:name="footage_card">
+          <div class="sc-card nd-side" anvil:name="footage_card">
             <h2 class="sc-h"><i class="ic ic-image"></i>Footage</h2>
             <anvil-component type="Label" name="footage_text" prop:role='["fine-print"]'></anvil-component>
             <div class="ui-row" anvil:name="footage_actions">

@@ -213,6 +213,7 @@
     h.getFits = function (keptOnly) { return JSON.stringify(h.v ? h.v.getFits(!!keptOnly) : []); };
     /* measuring mode on (the "Fix the size" button on the scan page) */
     h.measure = function () { if (!h.v || !h.ctl) return false; h.ctl.measuring(true); return true; };
+    h.mode = function (m) { var b = h.v && barEl.querySelector('[data-mode="' + m + '"]'); if (!b) return false; h.v.controls.autoRotate = false; b.click(); return true; };
     h.thumb = function () { return h.v ? h.v.snapshot(640, 480, true) : ''; };
     /* downloads: kind = cloud | mesh (the PLY files) | glb (made in the browser from what the view shows) */
     h.download = function (kind) {
@@ -242,6 +243,22 @@
     return Promise.resolve(false);
   };
   /* The phone's share sheet, when there is one. Resolves true if it opened. */
+  /* a picture file from an <input type=file>, made small enough for a printed sheet: a data URL ('' when it can't be read) */
+  LS.readLogo = function (input) {
+    return new Promise(function (go) {
+      var f = input.files && input.files[0]; if (!f) return go('');
+      var i = new Image(), u = URL.createObjectURL(f);
+      i.onerror = function () { URL.revokeObjectURL(u); go(''); };
+      i.onload = function () {
+        var s = Math.min(1, 360 / i.width, 220 / i.height), c = document.createElement('canvas'), x;
+        c.width = Math.max(1, Math.round(i.width * s)); c.height = Math.max(1, Math.round(i.height * s)); x = c.getContext('2d');
+        x.drawImage(i, 0, 0, c.width, c.height); var d = c.toDataURL('image/png');
+        if (d.length > 100000) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#f5efe6'; x.fillRect(0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', 0.85); }
+        URL.revokeObjectURL(u); go(d);
+      };
+      i.src = u;
+    });
+  };
   LS.savePicture = function (url, name) {
     var a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();

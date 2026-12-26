@@ -93,6 +93,10 @@ class Viewer(ViewerTemplate):
             return False
         return bool(self.h.measure())
 
+    def mode(self, name):
+        """orbit, walk or plan, as if the button under the view was pressed. False if the room hasn't loaded yet."""
+        return bool(self.h is not None and self.h.mode(name))
+
     def thumbnail(self):
         """A JPEG data URL of the current view (for the room's card picture), or ''."""
         if self.h is None:

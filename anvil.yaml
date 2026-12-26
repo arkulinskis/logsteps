@@ -760,12 +760,12 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="s39d3vn" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=dcbd2b1d57">
-    <link rel="stylesheet" href="_/theme/app.css?v=c9002439c1">
+    <link rel="stylesheet" href="_/theme/app.css?v=ed41505d8d">
     <script src="_/theme/app-kit.js?v=8dc88407d9"></script>
-    <script src="_/theme/ls-kit.js?v=1da71f5ec0"></script>
+    <script src="_/theme/ls-kit.js?v=b975cc0058"></script>
     <script src="_/theme/ls-viewer.js?v=1bf60f3141"></script>
     <script src="_/theme/ls-cards.js?v=87dd4d52b1"></script>
-    <script src="_/theme/ls-screens.js?v=371e7ecc5d"></script>
+    <script src="_/theme/ls-screens.js?v=70b40665ab"></script>
     <script src="_/theme/ls-plan.js?v=f83636acfc"></script>
     <script defer src="_/theme/ls-mini.js?v=49853da96c"></script>
     <script defer src="_/theme/ls-compare.js?v=a283e26f0d"></script>

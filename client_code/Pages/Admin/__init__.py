@@ -33,6 +33,11 @@ class Admin(AdminTemplate):
         self.feedback_panel.add_event_handler("x-changed", self._feedback_changed)
         getattr(self, "_" + self.tab)()
 
+    @handle("lifetime_button", "click")
+    def lifetime_button_click(self, **event_args):
+        from ...Dialogs.LifetimeSales import LifetimeSales
+        alert(LifetimeSales(), buttons=[], role="app-dialog", large=True)
+
     # ---- overview
     def _overview(self):
         d = state.call("admin_overview")

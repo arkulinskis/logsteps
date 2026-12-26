@@ -148,8 +148,10 @@ EXAMPLE_HOME = [("loft", 0, 0, 0), ("kitchen", 5.3, -0.6, 0), ("bedroom", 0.0, 4
 
 @anvil.server.callable
 def get_example():
-    """The room visitors can walk into on the landing page."""
-    return example_scan("loft")
+    """What the landing page shows: a room to walk into, the example home's small rooms, and the price of the extras
+    (None while everything is free)."""
+    from . import lifetime_config
+    return {"scan": example_scan("loft"), "home": example_home()["rooms"], "price": lifetime_config.PRICE if Lifetime.gate_on() else None}
 
 
 def example_home():

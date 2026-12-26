@@ -90,7 +90,7 @@
     function setup() {
       var phone = matchMedia('(pointer: coarse)').matches;
       view.innerHTML = '<div class="ui-wrap cp-wrap"><h1 style="margin:0">Let\'s capture a room</h1>' +
-        '<p class="muted" style="margin-top:6px">Walk around it slowly with your phone. The scan station turns your walk into 3D.</p>' +
+        '<p class="muted" style="margin-top:6px">Walk around it slowly with your phone. A scan computer turns your walk into 3D.</p>' +
         '<div class="cp-methods">' +
         '<button class="cp-method' + (method === 'camera' ? ' on' : '') + '" data-method="camera"><span class="cp-ic">' + UI.icon('camera') + '</span>' + (phone ? '<span class="ui-badge brand">Best</span>' : '') +
         '<b>Walk with the camera</b><span>A guided walk: we keep the sharp frames and tell you when to slow down.</span></button>' +
@@ -314,7 +314,7 @@
       var show = [], every = Math.max(1, Math.ceil(n / 24));
       for (var i = 0; i < n; i += every) show.push(k.frames[i]);
       view.innerHTML = '<div class="ui-wrap cp-wrap"><h1 style="margin:0">' + (enough ? 'Nice walk!' : 'A bit short') + '</h1>' +
-        '<p class="muted">' + (enough ? 'Check the frames, then send them to the scan station.' : 'A room needs at least 12 sharp frames. Try a slower, longer walk.') + '</p>' +
+        '<p class="muted">' + (enough ? 'Check the frames, then send them to the scan computer.' : 'A room needs at least 12 sharp frames. Try a slower, longer walk.') + '</p>' +
         '<div class="cp-sum"><div><b>' + n + '</b><span>sharp frames</span></div><div><b>' + (info.seconds || 0) + 's</b><span>' + (info.video ? 'video' : 'walk') + '</span></div>' +
         '<div><b>' + ((info.skipped) || 0) + '</b><span>skipped (blurry or still)</span></div></div>' +
         (info.coverage != null && info.coverage < 0.6 && enough ? '<div class="ui-note cp-note" style="margin-bottom:14px">' + UI.icon('info') + '<div>You faced about ' + Math.round(info.coverage * 100) + '% of the directions. Parts of the room may be missing; that\'s fine for a corner or a wall.</div></div>' : '') +
@@ -349,7 +349,7 @@
         for (var s = 0; s < n; s += BATCH) (function (st) { chain = chain.then(function () { return batch(st, 3); }); })(s);
         return chain;
       }).then(function () {
-        show('Sending it to the scan station…');
+        show('Sending it to the scan computer…');
         if (opts.held) info.held = opts.held;
         return UI.apiQuiet('finish_capture', scan.id, info);
       }).then(function () {

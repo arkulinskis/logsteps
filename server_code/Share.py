@@ -65,6 +65,7 @@ def list_explore(opts=None):
         rows.sort(key=lambda s: -(s["hearts"] or 0))
     elif sort == "viewed":
         rows.sort(key=lambda s: -(s["views"] or 0))
+    rows.sort(key=lambda s: bool(s["is_demo"]))  # people's own rooms first, then the computer-made examples
     hearted = set()
     if me is not None:
         hearted = {h["scan"].get_id() for h in app_tables.hearts.search(user=me) if h["scan"] is not None}

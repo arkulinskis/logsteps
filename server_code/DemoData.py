@@ -73,7 +73,7 @@ def _add_scan(owner, slug, title, notes, visibility, created, views, annotations
                                  frame_count=0, capture={"seconds": 74, "portrait": False}, path=info["path"],
                                  annotations=annotations, scale_source="demo", thumb_asset="demo-%s.jpg" % slug,
                                  views=views, hearts=0, process_ms=48000 + len(slug) * 3100, is_demo=demo)
-    Scans.add_version(s, owner, "station" if demo else "sample", "Reconstructed with lingbot-map" if demo else "Sample scan",
+    Scans.add_version(s, owner, "station" if demo else "sample", "Example room, made on a computer" if demo else "Sample room, made on a computer",
                       asset="demo-%s.ply" % slug, stats=_stats(info))
     if slug in DEMO_EXTRAS:
         Scans.set_extras(s, **DEMO_EXTRAS[slug])  # quietly skipped until the extras column exists

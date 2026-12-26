@@ -253,7 +253,7 @@ def station_requeue(scan_id):
         return C.fail("That scan doesn't exist any more.")
     if not len(app_tables.scan_frames.search(scan=s)):
         return C.fail("This scan has no frames to process.")
-    s.update(status="queued", stage="Waiting for the scan station", progress=0, error="", updated=C.now())
+    s.update(status="queued", stage="Waiting for the scan computer", progress=0, error="", updated=C.now())
     return C.ok()
 
 

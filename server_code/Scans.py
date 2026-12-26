@@ -323,7 +323,7 @@ def finish_capture(scan_id, info=None):
     if held and 0.8 <= held <= 2.0:
         s["capture"] = dict(s["capture"], held=round(held, 3))
     middle = app_tables.scan_frames.get(scan=s, idx=n // 3) or app_tables.scan_frames.search(scan=s)[0]
-    s.update(frame_count=n, cover=middle["image"], status="queued", stage="Waiting for the scan station", progress=0, error="")
+    s.update(frame_count=n, cover=middle["image"], status="queued", stage="Waiting for the scan computer", progress=0, error="")
     touch(s)
     return C.ok(scan=card(s, me))
 
@@ -442,7 +442,7 @@ def reprocess(scan_id, settings=None):
         cur["quality"] = settings["quality"]
     if "mesh" in settings:
         cur["mesh"] = bool(settings["mesh"])
-    s.update(status="queued", stage="Waiting for the scan station", progress=0, error="", settings=cur)
+    s.update(status="queued", stage="Waiting for the scan computer", progress=0, error="", settings=cur)
     touch(s)
     return C.ok(scan=detail(s, me))
 

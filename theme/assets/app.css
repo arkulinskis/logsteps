@@ -1280,3 +1280,50 @@ pre.ad-code { margin: 8px 0 12px; }
   .hr-row { flex-wrap: wrap; padding-bottom: 8px; } .hr-pick { flex: 1 1 100%; }
 }
 @media print { .pc-sheet { padding: 0; } .pc-wrap.ui-wrap { padding: 0 !important; margin: 0 !important; max-width: none !important; } }
+/* landing: walk into a room at once, then open sections */
+.lp-room { position: relative; margin: 34px auto 0; max-width: 1080px; }
+.lp-view { height: min(62vh, 560px); min-height: 380px; }
+.lp-gate { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 14px; border-radius: var(--radius); touch-action: pan-y; }
+.lp-made { margin: 0; align-self: flex-start; font: 500 .85rem/1.3 var(--font-body); padding: 8px 12px; border-radius: 8px; background: rgba(42, 35, 30, .86); color: #fff; }
+.lp-gate-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; padding-bottom: 10px; }
+.lp-gate-row .anvil-role-btn:not(.anvil-role-btn-primary) > button { background: var(--c-surface); }
+.anvil-role-lp-leave { position: absolute !important; top: 12px; right: 12px; z-index: 7; }
+.anvil-role-lp-leave > button { background: var(--c-surface) !important; }
+.lp-room:has(.lp-gate:not([style*="none"]):not(.anvil-visible-false)) .ls-bar { visibility: hidden; }
+.lp-left { text-align: left; margin-left: 0; margin-right: 0; max-width: 720px; }
+.lp-p { color: var(--c-muted); font-size: 1.08rem; max-width: 34em; }
+.lp-walkway { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 56px); counter-reset: s; position: relative; }
+.lp-walkway::before { content: ""; position: absolute; left: 0; right: 0; top: 46px; border-top: 2px dashed var(--c-line); }
+.lp-walkway li { position: relative; display: grid; gap: 14px; align-content: start; }
+.lp-walkway .pic { width: 132px; height: 92px; display: grid; place-items: center; color: var(--c-muted); background: var(--c-bg); }
+.lp-walkway .pic svg { height: 84px; width: auto; }
+.lp-walkway h3 { font-size: 1.25rem; margin: 0; padding-bottom: 6px; } .lp-walkway p { margin: 0; color: var(--c-muted); }
+.lp-shot { display: block; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-lg); } .lp-shot img { display: block; width: 100%; height: auto; }
+.lp-under { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; padding-top: 18px; }
+.lp-answers { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: clamp(32px, 6vw, 88px); }
+.lp-answers li { break-inside: avoid; display: flex; gap: 14px; padding: 16px 0; } .lp-answers .ic { width: 24px; height: 24px; color: var(--c-brand); flex: none; }
+.lp-answers h3 { font-size: 1.15rem; margin: 0; padding-bottom: 4px; } .lp-answers p { margin: 0; color: var(--c-muted); }
+.lp-qa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 24px; }
+.lp-qa .lp-faq { max-width: none; margin: 0; gap: 0; } .lp-qa .lp-faq details { background: none; border: 0; border-bottom: 1px solid var(--c-line); border-radius: 0; padding: 0; }
+.lp-qa .lp-faq details p { max-width: 64ch; }
+@media (max-width: 860px) {
+  .lp-walkway { grid-template-columns: minmax(0, 1fr); } .lp-walkway::before { display: none; }
+  .lp-walkway li { grid-template-columns: 104px minmax(0, 1fr); } .lp-walkway .pic { width: 104px; }
+  .lp-answers { columns: 1; } .lp-qa { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+/* Home: the shelf of small rooms */
+.lb-shelf { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(220px, 1fr); gap: 12px 32px; align-items: center; }
+.lb-shelf-side { display: grid; gap: 12px; justify-items: start; } .lb-shelf-side .anvil-role-pc-h2 { padding: 0; overflow-wrap: anywhere; }
+.anvil-role-lb-dims { font: 600 1rem/1.3 var(--font-mono); color: var(--c-brand); }
+.lb-together { padding: 28px 0 12px; } .lb-tog-head { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; align-items: center; } .lb-tog-head .pc-h2 { padding: 0; }
+.lb-together p { max-width: var(--measure); padding-top: 6px; } .lb-all { padding-top: 28px; }
+.anvil-role-lb-wait { margin-bottom: 14px; max-width: var(--measure); }
+details.lb-tips { border-top: 1px solid var(--c-line); padding-top: 20px; }
+@media (max-width: 860px) { .lb-shelf { grid-template-columns: minmax(0, 1fr); } }
+/* room, share and profile pages: one flowing column with thin rules instead of a stack of boxes */
+.nd-side { padding: 20px 0 4px; border-top: 1px solid var(--c-line); } .sc-side > .nd-side:first-of-type { border-top: 0; }
+.sc-ticks { display: grid; gap: 4px; padding-top: 8px; } .sc-ticks .ui-check { padding: 8px 0; min-height: 44px; font-size: .9rem; }
+.pf-sec { padding: 26px 0; border-top: 1px solid var(--c-line); display: grid; gap: 12px; justify-items: start; } .pf-sec .ui-field { width: 100%; max-width: 460px; }
+.pf-sec p, .pf-sec .pc-h2 { margin: 0; } .pf-sec .pc-h2 { padding: 0; }
+.pf-brand { display: grid; gap: 12px; width: 100%; } .pf-logo { max-width: 180px; max-height: 110px; background: #f5efe6; border-radius: 8px; padding: 8px; }
+.pf-two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); justify-items: stretch; } .pf-two > div { display: grid; gap: 12px; justify-items: start; align-content: start; }

@@ -32,9 +32,12 @@ class Share(ShareTemplate):
         window.document.title = window_title
         self.room_part.visible = True
         self.title.text = s["title"]
+        demo = bool(s.get("demo"))
+        self.avatar.visible = self.heart_button.visible = not demo
         self.avatar.text = state.initials(s.get("author"))
-        self.byline.text = "Scanned by %s · %s · %s" % (s.get("author") or "", ls.fmt_date(s.get("created")),
-                                                       state.plural(s.get("views") or 0, "view"))
+        self.byline.text = ("Example room, made on a computer" if demo else
+                            "Scanned by %s · %s%s" % (s.get("author") or "", ls.fmt_date(s.get("created")),
+                                                      " · " + state.plural(s["views"], "view") if s.get("views") else ""))
         self._draw_heart()
         owner = bool(s.get("owner_view"))
         self.manage_link.visible = owner
@@ -63,14 +66,15 @@ class Share(ShareTemplate):
         self.row_floor.visible = bool(s.get("area"))
         self.kv_floor.text = ls.fmt_area(s.get("area"))
         src, ref = s.get("scale_source") or "", s.get("scale_ref") or {}
-        self.scale_note.visible = src in ("phone", "calibrated", "height")
+        self.scale_note.visible = not s.get("demo")
+        self.scale_note.text = "Sizes are estimated from phone video. Use a tape measure for anything you'll buy or cut for."
         if src == "phone":
             self.scale_note.text = "Sizes corrected by the owner from “%s”%s." % (
                 ref.get("label") or "a length", " (%s)" % ls.fmt_len(ref["real"]) if ref.get("real") else "")
         elif src == "height":
             self.scale_note.text = "Sized from the phone height the owner gave (about %s)." % ls.fmt_len(ref.get("real") or 1.4)
-        else:
-            self.scale_note.text = "Calibrated in Studio against a known length."
+        elif src == "calibrated":
+            self.scale_note.text = "Scaled in Studio from a length the owner knows."
         rows = ls.measure_rows(s, False)
         self.meas_part.visible = bool(rows)
         self.measures_list.items = rows
@@ -130,7 +134,9 @@ class Share(ShareTemplate):
     @handle("share_button", "click")
     def share_button_click(self, **event_args):
         from anvil.js import window
-        url = window.location.href
+        s = self.scan
+        # the link with a picture only works while the room is shared; an owner looking at a private room copies this address
+        url = str(window.location.origin) + "/room/" + self.token if s.get("visibility") in ("link", "public") else window.location.href
         if ls.LS.canShare():
             ls.LS.share(self.scan["title"], "", url)
             return

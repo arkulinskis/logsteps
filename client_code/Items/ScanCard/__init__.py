@@ -45,14 +45,15 @@ class ScanCard(ScanCardTemplate):
         self.prog.visible = pending
         self.dim.visible = bool(not pending and s.get("size") and status == "ready")
         if pending:
-            self.stage.text = s.get("stage") or ("Waiting for the scan station" if status == "queued" else "Working…")
+            self.stage.text = s.get("stage") or ("Waiting for the scan computer" if status == "queued" else "Working…")
             self.track.classes["wait"] = status == "queued" or not s.get("progress")
             self.bar.style["width"] = "%d%%" % round((s.get("progress") or 0) * 100)
         elif self.dim.visible:
             self.dim_text.text = "%.1f m" % s["size"][0]
         self.title.text = s.get("title") or ""
         if explore:
-            self.meta.text = "%s · %s" % (s.get("author") or "", s.get("room_label") or "")
+            who = "Example, made on a computer" if s.get("demo") else s.get("author") or ""
+            self.meta.text = "%s · %s" % (who, s.get("room_label") or "")
         else:
             self.meta.text = "%s · %s" % (s.get("room_label") or "", state.ago(s.get("updated")))
         self.stats.text = self._stats(s, explore)
@@ -68,9 +69,11 @@ class ScanCard(ScanCardTemplate):
                 bits.append("≈ %s m²" % s["area"])
             if s.get("has_mesh"):
                 bits.append("surface")
-            if explore:
-                bits.append("♥ %d" % (s.get("hearts") or 0))
-                bits.append(state.plural(s.get("views") or 0, "view"))
+            if explore and not s.get("demo"):  # the examples' numbers would be made up
+                if s.get("hearts"):
+                    bits.append("♥ %d" % s["hearts"])
+                if s.get("views"):
+                    bits.append(state.plural(s["views"], "view"))
             return " · ".join(bits)
         if status == "failed":
             return "Open it to try again"

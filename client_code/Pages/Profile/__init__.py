@@ -1,7 +1,7 @@
 from anvil import *
 
 from ._anvil_designer import ProfileTemplate
-from ... import auth, router, state
+from ... import auth, lifetime, ls, router, state
 
 
 class Profile(ProfileTemplate):
@@ -11,6 +11,51 @@ class Profile(ProfileTemplate):
         super().__init__(**properties)
         self._show_me()
         self._show_theme()
+        self.lifetime_link.visible = lifetime.gate_on()
+        self.brand_locked.visible = not lifetime.unlocked()
+        self.brand_locked.text = "Part of lifetime access. Everything else about the sheets is free."
+        self.logo = ""
+        self.dom_nodes["logo_file"].addEventListener("change", self._logo_chosen)
+        self._show_brand((state.call_quiet("get_brand") or {}).get("brand"))
+
+    # ---- the heading on printed sheets
+    def _show_brand(self, brand):
+        b = brand or {}
+        self.brand_name.text, self.brand_line.text, self.logo = b.get("name") or "", b.get("line") or "", b.get("logo") or ""
+        self.brand_remove.visible = bool(b)
+        self._show_logo()
+
+    def _show_logo(self):
+        pic = self.dom_nodes["logo_pic"]
+        pic.style.display = "" if self.logo else "none"
+        if self.logo:
+            pic.src = self.logo
+
+    def _logo_chosen(self, event):
+        self.logo = str(ls.LS.readLogo(event.target) or "")
+        if not self.logo:
+            state.toast("That picture can't be read. Use a PNG or JPEG.", "error")
+        self._show_logo()
+
+    @handle("brand_save", "click")
+    def brand_save_click(self, **event_args):
+        name = (self.brand_name.text or "").strip()
+        if len(name) < 2:
+            state.toast("Type the name to print first.", "error")
+            return
+        r = ls.call_or_offer("save_brand", {"name": name, "line": self.brand_line.text or "", "logo": self.logo})
+        if r:
+            self._show_brand(r["brand"])
+            state.toast("Saved. Your next sheet carries it", "ok")
+
+    @handle("brand_remove", "click")
+    def brand_remove_click(self, **event_args):
+        if state.call("save_brand", None):
+            self._show_brand(None)
+            state.toast("Removed", "ok")
+
+    def lifetime_click(self, event):
+        lifetime.offer()
 
     def _show_me(self):
         me = state.me()
