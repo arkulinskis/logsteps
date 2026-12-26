@@ -395,7 +395,9 @@ ok(call("update_home", hid, {"shared": True, "show": {r2.get_id(): False}, "plac
 as_user(None)
 seen = ok(call("get_shared_home", home["token"]))["home"]
 assert len(seen["rooms"]) == 1 and seen["rooms"][0]["a"] == 90 and "id" not in seen, "hidden rooms stay hidden"
-room = ok(call("get_home_room", home["token"], r1["token"]))["scan"]
+got = ok(call("get_home_room", home["token"], r1["token"]))
+room = got["scan"]
+assert [x["id"] for x in got["rooms"]] == [r1["token"]], "a hidden room isn't named among the other rooms"
 bad(call("get_home_room", home["token"], r2["token"]), "a hidden room can't be opened")
 bad(call("get_shared", r1["token"]), "the room's own link stays off")
 mini = seen["rooms"][0]["mini"]
@@ -413,6 +415,14 @@ ok(call("update_compare", pair, {"align": {"a": 17, "x": .3, "z": -.2, "y": 0}, 
 tok_c = call("get_compare", pair)["pair"]["token"]
 as_user(None)
 assert ok(call("get_shared_compare", tok_c))["pair"]["align"]["a"] == 17
+NM = [{"kind": "new", "c": [1, 0.4, 2], "name": "My armchair <b>", "out": False}, {"kind": "gone", "c": [0, 0, 0], "name": "Private words", "out": True}, {"kind": "zzz", "c": [1, 2, 3]}, {"kind": "new", "c": "no"}, 7]
+as_user(ana)
+assert len(ok(call("update_compare", pair, {"names": NM}))["names"]) == 2, "only well-formed names are kept"
+as_user(None)
+seen = ok(call("get_shared_compare", tok_c))["pair"]
+assert seen["names"][0]["name"].startswith("My armchair") and seen["names"][1]["out"] and not seen["names"][1]["name"], "what was left out keeps no words for visitors"
+assert "Private words" not in json.dumps(seen, default=str) and seen["brand"] is None
+as_user(ana); ok(call("update_compare", pair, {"swap": True})); assert call("get_compare", pair)["pair"]["names"] == []; ok(call("update_compare", pair, {"swap": True, "align": None}))
 assert ok(call("get_shared_compare", "example"))["pair"]["after"]["points"] > 0 and len(ok(call("get_shared_home", "example"))["home"]["rooms"]) == 4
 as_user(ana)
 ok(call("update_scan", r1.get_id(), {"visibility": "link", "title": "Secret loft"}))

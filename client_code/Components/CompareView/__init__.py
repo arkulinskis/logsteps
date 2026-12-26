@@ -43,6 +43,11 @@ class CompareView(CompareViewTemplate):
         if self.h is not None and self.h.ready():
             self.h.show(i)
 
+    def name_change(self, i, name, out):
+        """The owner's words for change i, or leaving it out. Returns the whole list to save, or None."""
+        got = self.h.name(i, name, out) if self.h is not None and self.h.ready() else ""
+        return json.loads(str(got)) if got else None
+
     def look(self, name):
         if self.h is not None and self.h.ready():
             self.h.look_(name)

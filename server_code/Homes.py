@@ -124,6 +124,7 @@ def compare_dict(c, me, owner):
     scope = "o" if owner else "c-" + c["token"]
     out = {"title": c["title"], "notes": c["notes"] or "", "token": c["token"], "shared": bool(c["shared"]), "can_edit": owner,
            "before": _side(c["before"], me, scope), "after": _side(c["after"], me, scope), "align": c["align"] or None,
+           "names": [e if owner or not e.get("out") else dict(e, name="") for e in c["names"] or []],
            "author": C.public_name(c["owner"]), "updated": C.iso(c["updated"]), "brand": brand_of(c["owner"])}
     if owner:
         out["id"] = c.get_id()
@@ -331,7 +332,7 @@ def create_compare(before_id, after_id, title=""):
         return dict(C.fail("That's the limit of %d." % MAX_COMPARES if lim["full"] else
                            "You can keep one before and after for free. More are part of lifetime access."), locked=not lim["full"])
     c = t.add_row(owner=me, title=C.text(title, 80) or C.text("%s, before and after" % a["title"], 80), notes="", token=C.new_token(),
-                  shared=False, before=a, after=b, align=None, created=C.now(), updated=C.now())
+                  shared=False, before=a, after=b, align=None, names=None, created=C.now(), updated=C.now())
     return C.ok(id=c.get_id())
 
 
@@ -360,7 +361,7 @@ def get_shared_compare(token):
 
 @anvil.server.callable(require_user=True)
 def update_compare(compare_id, changes):
-    """changes: title, notes, shared, align {a, x, z, y, k} (or None: line up automatically again), swap (True)."""
+    """changes: title, notes, shared, names [{kind, c, name, out}], align {a, x, z, y, k} (or None: line up automatically again), swap (True)."""
     me = C.require_user()
     c = _mine("compares", compare_id, me)
     if c is None:
@@ -377,12 +378,24 @@ def update_compare(compare_id, changes):
         al = changes["align"]
         c["align"] = {"a": _f(al.get("a"), 1e6) % 360, "x": _f(al.get("x")), "z": _f(al.get("z")), "y": _f(al.get("y")),
                       "k": max(0.7, min(1.4, _f(al.get("k") or 1)))} if isinstance(al, dict) else None
+    if "names" in changes:
+        c["names"] = _names(changes["names"])
     if changes.get("swap"):
-        c.update(before=c["after"], after=c["before"], align=None)
+        c.update(before=c["after"], after=c["before"], align=None, names=None)
     if "shared" in changes:
         c["shared"] = bool(changes["shared"])
     c["updated"] = C.now()
-    return C.ok(shared=bool(c["shared"]), title=c["title"], notes=c["notes"], token=c["token"])
+    return C.ok(shared=bool(c["shared"]), title=c["title"], notes=c["notes"], token=c["token"], names=c["names"] or [])
+
+
+def _names(entries):
+    """The owner's words for single changes, and the ones left out: [{kind, c (where, metres), name, out}]."""
+    out = []
+    for e in (entries if isinstance(entries, list) else [])[:40]:
+        c = e.get("c") if isinstance(e, dict) else None
+        if isinstance(e, dict) and e.get("kind") in ("new", "gone") and isinstance(c, list) and len(c) == 3:
+            out.append({"kind": e["kind"], "c": [_f(v) for v in c], "name": C.text(e.get("name"), 40), "out": bool(e.get("out"))})
+    return out or None
 
 
 @anvil.server.callable(require_user=True)

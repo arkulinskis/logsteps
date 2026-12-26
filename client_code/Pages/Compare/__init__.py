@@ -25,6 +25,7 @@ class Compare(CompareTemplate):
         self.missing.visible = self.pair_part.visible = self.sheet_part.visible = self.none_text.visible = False
         state.set_control_attr(self.title_box, "aria-label", "Name of this before and after")
         self.changes.add_event_handler("x-look", self._look)
+        self.changes.add_event_handler("x-name", self._name)
         r: dict = anvil.server.call("get_shared_compare" if visitor else "get_compare", self.key)
         if not r.get("ok"):
             self.missing.visible = True
@@ -76,9 +77,9 @@ class Compare(CompareTemplate):
 
     @handle("view", "changes")
     def view_changes(self, rows=None, **event_args):
-        rows = rows or []
+        rows = [dict(c, i=i, edit=not self.visitor) for i, c in enumerate(rows or []) if not (self.visitor and c.get("out"))]
         self.find_button.visible = False
-        self.changes.items = [dict(c, i=i) for i, c in enumerate(rows)]
+        self.changes.items = rows
         self.none_text.visible = not rows
         self.none_text.text = "Nothing bigger than the limit under the view. Lower it to look for smaller differences."
 
@@ -89,6 +90,11 @@ class Compare(CompareTemplate):
     def _look(self, i=0, **event_args):
         self.view.go_to(i)
         self.view.scroll_into_view(smooth=True)
+
+    def _name(self, i=0, name="", out=False, **event_args):
+        names = self.view.name_change(i, name, out)
+        if names is not None and self._save({"names": names}):
+            state.toast("Left out of the pictures, the list and the link" if out else "Saved", "ok")
 
     @handle("view", "aligned")
     def view_aligned(self, align=None, **event_args):
@@ -129,11 +135,13 @@ class Compare(CompareTemplate):
     def _save(self, changes):
         r = state.call("update_compare", self.pair["id"], changes)
         if r:
-            self.pair.update({k: r[k] for k in ("shared", "title", "notes", "token")})
+            self.pair.update({k: r[k] for k in ("shared", "title", "notes", "token", "names")})
         return bool(r)
 
     @handle("swap_button", "click")
     def swap_button_click(self, **event_args):
+        if self.pair.get("names") and not ls.ask("The names you gave to changes are cleared, because new and gone trade places.", "Swap before and after?", "Swap"):
+            return
         if self._save({"swap": True}):
             router.show()
 

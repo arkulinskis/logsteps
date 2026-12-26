@@ -145,7 +145,7 @@
   };
   LS.alignScore = function (posA, kA, posB, kB, al) { var A = sample(posA, kA, 26000), B = sample(posB, kB * (al.k || 1), 14000); return agree(field(A), B, al); };
 
-  /* pa, pb: points already in the same frame, in metres. -> {newPts: Uint8Array over pb, gonePts: over pa, list: [...]} */
+  /* pa, pb: points already in the same frame, in metres. -> {newPts: Uint16Array over pb (0, or the id of its change), gonePts: over pa, list: [...]} */
   LS.findChanges = function (pa, pb, tol) {
     var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9], i, k;
     [pa, pb].forEach(function (p) { for (i = 0; i < p.length; i++) { k = i % 3; if (p[i] < mn[k]) mn[k] = p[i]; if (p[i] > mx[k]) mx[k] = p[i]; } });
@@ -169,7 +169,7 @@
     }
     var top = mn[1] + (mx[1] - mn[1]) * 0.93, list = [];
     function lumps(p, g, kind) {
-      var out = new Uint8Array(p.length / 3), V = 0.16, vox = new Map(), i, key;
+      var out = new Uint16Array(p.length / 3), V = 0.16, vox = new Map(), i, key;
       for (i = 0; i < p.length; i += 3) {
         if (p[i + 1] > top || g[at(p, i)]) continue;     /* the ceiling is rarely seen twice the same way */
         key = Math.floor((p[i] - mn[0]) / V) + 4096 * (Math.floor((p[i + 1] - mn[1]) / V) + 4096 * Math.floor((p[i + 2] - mn[2]) / V));
@@ -189,9 +189,9 @@
         ids.forEach(function (i) { for (var q = 0; q < 3; q++) { a[q] = Math.min(a[q], p[i + q]); b[q] = Math.max(b[q], p[i + q]); } });
         var s = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         if (ids.length < dens * 8 || Math.max(s[0], s[1], s[2]) < 0.22 || s[0] + s[1] + s[2] - Math.max(s[0], s[1], s[2]) < 0.14) return;
-        ids.forEach(function (i) { out[i / 3] = 1; });
+        var id = list.length + 1; ids.forEach(function (i) { out[i / 3] = id; });
         if (a[1] - mn[1] < tol + 0.12) s[1] = b[1] - mn[1];   /* it stands on the floor: the part within the tolerance counts */
-        list.push({ kind: kind, n: ids.length, w: s[0], h: s[1], d: s[2], up: a[1] - mn[1] < tol + 0.12 ? 0 : a[1] - mn[1], c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] });
+        list.push({ id: id, kind: kind, n: ids.length, w: s[0], h: s[1], d: s[2], up: a[1] - mn[1] < tol + 0.12 ? 0 : a[1] - mn[1], c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] });
       });
       return out;
     }
@@ -204,7 +204,7 @@
   LS.compareRooms = function (viewEl, barEl, pairJson, hooks) {
     var pair = JSON.parse(pairJson), h = { v: null, dead: false, look: 'slide', x: 0.5, tol: 0.15 }, V, T, B = {}, ic = UI.icon;
     hooks = hooks || {};
-    var kA = +pair.before.scale_k || 1, kB = +pair.after.scale_k || 1, al = pair.align, found = null, foundFor = '';
+    var kA = +pair.before.scale_k || 1, kB = +pair.after.scale_k || 1, al = pair.align, found = null, foundFor = '', names = pair.names || [], outs = {};
     h.ready = function () { return !!h.v; };
     h.dispose = function () { h.dead = true; if (h.off) h.off(); if (h.v) { try { h.v.dispose(); } catch (e) { console.error(e); } } h.v = null; };
 
@@ -291,23 +291,51 @@
       var key = [al.k, al.a, al.x, al.z, al.y, h.tol].join('|');
       if (key !== foundFor) {
         var w = world(); found = LS.findChanges(w[0], w[1], h.tol); foundFor = key;
-        var gp = [], gc = [], pos = V.layers.points.geom.attributes.position.array;
-        for (var i = 0; i < found.gonePts.length; i++) if (found.gonePts[i]) { gp.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); gc.push(GONE[0], GONE[1], GONE[2]); }
-        B.gone.geometry.dispose(); B.gone.geometry = new T.BufferGeometry();
-        B.gone.geometry.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); B.gone.geometry.setAttribute('color', new T.Float32BufferAttribute(gc, 3));
-        found.list.forEach(function (f, i) { f.label = String(i + 1); });
-        if (hooks.changes) hooks.changes(JSON.stringify(found.list.map(function (f) { return { kind: f.kind, w: f.w, d: f.d, h: f.h, up: f.up }; })));
+        known();
       }
       var c = B.geom.attributes.color.array, p = B.photo;
-      for (i = 0; i < found.newPts.length; i++) {
-        if (found.newPts[i]) { c[i * 3] = NEW[0]; c[i * 3 + 1] = NEW[1]; c[i * 3 + 2] = NEW[2]; continue; }
+      for (var i = 0; i < found.newPts.length; i++) {
+        if (found.newPts[i] && !outs[found.newPts[i]]) { c[i * 3] = NEW[0]; c[i * 3 + 1] = NEW[1]; c[i * 3 + 2] = NEW[2]; continue; }
         var l = 0.05 + 0.42 * (0.3 * p[i * 3] + 0.59 * p[i * 3 + 1] + 0.11 * p[i * 3 + 2]); c[i * 3] = l; c[i * 3 + 1] = l * 0.95; c[i * 3 + 2] = l * 0.88;
       }
       B.geom.attributes.color.needsUpdate = true;
     }
+    /* the owner's own words for a change, and the ones they left out: kept by place, as the numbers move with the limit */
+    function known() {
+      var used = [];
+      found.list.forEach(function (f) {
+        var best = null, d = 0.5;
+        names.forEach(function (e) { var q = e.kind === f.kind && used.indexOf(e) < 0 ? Math.hypot(e.c[0] - f.c[0], e.c[1] - f.c[1], e.c[2] - f.c[2]) : 9; if (q < d) { d = q; best = e; } });
+        f.entry = best; if (best) used.push(best);
+      });
+      sorted();
+    }
+    function sorted() {
+      function out(f) { return !!(f.entry && f.entry.out); }
+      found.list.sort(function (p, q) { return out(p) - out(q) || q.n - p.n; });
+      outs = {}; found.list.forEach(function (f) { if (out(f)) outs[f.id] = 1; });
+      var gp = [], gc = [], pos = V.layers.points.geom.attributes.position.array;
+      for (var i = 0; i < found.gonePts.length; i++) if (found.gonePts[i] && !outs[found.gonePts[i]]) { gp.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); gc.push(GONE[0], GONE[1], GONE[2]); }
+        B.gone.geometry.dispose(); B.gone.geometry = new T.BufferGeometry();
+        B.gone.geometry.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); B.gone.geometry.setAttribute('color', new T.Float32BufferAttribute(gc, 3));
+      if (hooks.changes) hooks.changes(JSON.stringify(found.list.map(plain)));
+    }
+    function plain(f) { var e = f.entry || {}; return { kind: f.kind, w: f.w, d: f.d, h: f.h, up: f.up, name: e.name || '', out: !!e.out }; }
+    function kept() { return found.list.filter(function (f) { return !outs[f.id]; }); }
+    /* give change i a name, or leave it out (out = true). Returns all names as JSON, to save with the pair */
+    h.name = function (i, name, out) {
+      var f = found && found.list[i]; if (!f) return '';
+      var was = !!(f.entry && f.entry.out), at = names.indexOf(f.entry);
+      if (!f.entry) f.entry = { kind: f.kind, c: f.c.map(function (x) { return Math.round(x * 100) / 100; }) };
+      f.entry.name = name; f.entry.out = !!out;
+      if (name || out) { if (at < 0) names.push(f.entry); } else { if (at >= 0) names.splice(at, 1); f.entry = null; }
+      if (was !== !!out) sorted();
+      if (h.look === 'change') setLook('change');
+      return JSON.stringify(names);
+    };
     function tags(on) {
       (h.marks || []).forEach(function (m) { m.remove(); }); h.marks = [];
-      V.setPins(on && found ? found.list.map(function (f, i) { return { p: f.c.map(function (x) { return x / kA; }), label: (i + 1) + ' ' + (f.kind === 'new' ? 'New' : 'Gone'), color: f.kind === 'new' ? 'brand' : 'ink' }; }) : [], null);
+      V.setPins(on && found ? kept().map(function (f, i) { return { p: f.c.map(function (x) { return x / kA; }), label: (i + 1) + ' ' + ((f.entry && f.entry.name) || (f.kind === 'new' ? 'New' : 'Gone')), color: f.kind === 'new' ? 'brand' : 'ink' }; }) : [], null);
       V.pins.forEach(function (p, i) { p.el.classList.add('cm-' + found.list[i].kind); });
     }
     function photo() { B.geom.attributes.color.array.set(B.photo); B.geom.attributes.color.needsUpdate = true; }
@@ -398,15 +426,15 @@
       setLook('slide'); if (mode !== 'orbit') V.setMode('orbit');
       function pic(look, w, hh) {
         cam.aspect = w / hh; V.fit(); h.look = look;
-        var s = V.camera.position.clone().sub(V.controls.target).multiplyScalar(0.84); cam.position.copy(V.controls.target).add(s); cam.lookAt(V.controls.target); cam.updateMatrixWorld(true);
-        if (look === 'change') out.at = found.list.map(function (f) { var p = new T.Vector3(f.c[0] / kA, f.c[1] / kA, f.c[2] / kA).project(cam); return [(p.x + 1) / 2, (1 - p.y) / 2]; });
+        var s = V.camera.position.clone().sub(V.controls.target).multiplyScalar(0.86), aimAt = V.controls.target.clone(); aimAt.y -= V.height * 0.22; cam.position.copy(aimAt).add(s); cam.lookAt(aimAt); cam.updateMatrixWorld(true);
+        if (look === 'change') out.at = kept().map(function (f) { var p = new T.Vector3(f.c[0] / kA, f.c[1] / kA, f.c[2] / kA).project(cam); return [(p.x + 1) / 2, (1 - p.y) / 2]; });
         return V.snapshot(w, hh, false);
       }
-      V.grid.visible = false;
+      V.grid.visible = false; var bg = V.scene.background; V.scene.background = new T.Color('#e4dbce');   /* paper: a page of black is a waste of ink */
       out.before = pic('before', 1160, 860); out.after = pic('after', 1160, 860);
       changes(); out.changed = pic('change', 1760, 920);
-      out.list = found.list.map(function (f) { return { kind: f.kind, w: f.w, d: f.d, h: f.h, up: f.up }; }); out.tol = h.tol; out.score = h.score;
-      V.grid.visible = grid; V.setMode(mode);
+      out.list = kept().map(plain); out.tol = h.tol; out.score = h.score;
+      V.grid.visible = grid; V.scene.background = bg; V.setMode(mode);
       if (mode === 'orbit') { cam.position.copy(pos); V.controls.target.copy(aim); V.controls.update(); }
       setLook(was === 'align' ? 'slide' : was);
       return JSON.stringify(out);

@@ -14,3 +14,8 @@ class RoomLink(RoomLinkTemplate):
         if self.item.get("on"):
             self.classes["on"] = True
             state.set_attr(self, "aria-current", "page")
+
+    @handle("", "show")
+    def form_show(self, **event_args):
+        if self.item.get("on"):
+            self.dom_nodes["name"].scrollIntoView({"inline": "center", "block": "nearest"})

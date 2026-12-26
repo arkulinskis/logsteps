@@ -155,7 +155,7 @@
       p.list.slice(0, show).forEach(function (f, i) {
         x.beginPath(); x.arc(X0 + 18, y + 4, 18, 0, 7); x.fillStyle = f.kind === 'new' ? '#b8431c' : '#1f5fae'; x.fill();
         x.fillStyle = '#fff'; x.font = font(700, 20, 'sans'); x.textAlign = 'center'; x.fillText(String(i + 1), X0 + 18, y + 11); x.textAlign = 'left';
-        x.fillStyle = INK; x.font = font(600, 23, 'sans'); x.fillText((f.kind === 'new' ? 'New' : 'Gone') + (f.up < 0.25 ? ', on the floor' : ', ' + LS.fmtLen(f.up) + ' up'), X0 + 50, y + 2);
+        x.fillStyle = INK; x.font = font(600, 23, 'sans'); x.fillText(f.name ? wrap(x, (f.kind === 'new' ? 'New: ' : 'Gone: ') + f.name, maxW - 50)[0] : (f.kind === 'new' ? 'New' : 'Gone') + (f.up < 0.25 ? ', on the floor' : ', ' + LS.fmtLen(f.up) + ' up'), X0 + 50, y + 2);
         x.fillStyle = MUTED; x.font = font(500, 19, 'mono'); x.fillText(LS.fmtLen(f.w) + ' × ' + LS.fmtLen(f.d) + ' × ' + LS.fmtLen(f.h) + ' high', X0 + 50, y + 28); y += 60;
       });
       if (show < p.list.length) { x.fillStyle = MUTED; x.font = font(500, 21, 'sans'); x.fillText('+ ' + (p.list.length - show) + ' more, in the 3D view', X0, y + 4); y += 44; }
