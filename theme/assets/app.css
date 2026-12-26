@@ -1257,6 +1257,9 @@ pre.ad-code { margin: 8px 0 12px; }
 .anvil-role-pc-title-box input:focus, input.anvil-role-pc-title-box:focus { border-bottom: 1.5px solid var(--c-brand) !important; }
 .pc-h2, .anvil-role-pc-h2 { font: 600 1.35rem/1.2 var(--font-display); margin: 0; padding-bottom: 12px; color: var(--c-ink); }
 .pc-roomhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 14px; } .pc-roomhead .anvil-role-pc-h2 { padding: 0; }
+.pc-roomlinks { display: flex; gap: 4px 22px; overflow-x: auto; margin-bottom: 14px; border-bottom: 1px solid var(--c-line); scrollbar-width: none; }
+.pc-roomlink { flex: none; display: inline-flex; align-items: center; min-height: 44px; color: var(--c-ink); text-decoration: none; font-weight: 500; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.pc-roomlink:hover { border-color: var(--c-line-strong, var(--c-line)); } .pc-roomlink.on { border-color: var(--c-brand); font-weight: 600; } .pc-roomlink:focus-visible { outline: 3px solid var(--c-brand); outline-offset: -3px; }
 .pc-tools, .pc-move { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pc-tools { padding: 12px 0 4px; } .pc-move { padding-left: 12px; border-left: 1.5px solid var(--c-line); }
 .pc-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px clamp(28px, 5vw, 72px); padding-top: 36px; align-items: start; }

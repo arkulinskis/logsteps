@@ -260,7 +260,7 @@
         o.left = -up * f * ow / oh; o.right = up * f * ow / oh; o.top = up * f; o.bottom = -up * f; o.updateProjectionMatrix();
         only(true, false); pass(0, tall ? hh - oh : 0, ow, oh); only(false, true); pass(w - ow, 0, ow, oh);
         V.camera.aspect = keep[0]; V.camera.updateProjectionMatrix(); o.left = keep[1]; o.right = keep[2]; o.top = up; o.bottom = -up; o.updateProjectionMatrix();
-      } else { R.setViewport(0, 0, w, hh); R.setScissor(0, 0, w, hh); only(h.look === 'align', true, h.look === 'change'); R.render(V.scene, V.active); }
+      } else { R.setViewport(0, 0, w, hh); R.setScissor(0, 0, w, hh); only(h.look === 'align' || h.look === 'before', h.look !== 'before', h.look === 'change'); R.render(V.scene, V.active); }
       R.setScissorTest(false); R.setViewport(0, 0, w, hh); V.group.visible = true;
     }
 
@@ -369,10 +369,10 @@
     }
     function turnBy(deg) {   /* about the middle of the first room */
       var c = V.box.getCenter(new T.Vector3()), mx = c.x * kA, mz = c.z * kA, r = deg * Math.PI / 180, x = al.x - mx, z = al.z - mz;
-      al = { a: ((al.a + deg) % 360 + 360) % 360, x: x * Math.cos(r) + z * Math.sin(r) + mx, z: -x * Math.sin(r) + z * Math.cos(r) + mz, y: al.y }; put();
+      al = { a: ((al.a + deg) % 360 + 360) % 360, x: x * Math.cos(r) + z * Math.sin(r) + mx, z: -x * Math.sin(r) + z * Math.cos(r) + mz, y: al.y, k: al.k || 1 }; put();
     }
     function lineup() {
-      h.keep = { a: al.a, x: al.x, z: al.z, y: al.y }; al = { a: al.a, x: al.x, z: al.z, y: al.y };
+      h.keep = al; al = { a: al.a, x: al.x, z: al.z, y: al.y, k: al.k || 1 };
       setLook('align'); tint(true); V.setMode('plan'); V.hint(''); marks();
       if (h.hands) return; h.hands = true;
       var d = null, cv = V.renderer.domElement;
@@ -388,6 +388,28 @@
       var f = found.list[i], c = f.c.map(function (x) { return x / kA; }), far = Math.max(f.w, f.h, f.d, 0.6) / kA * 2.4 + 0.6 / kA, to = V.camera.position.clone().sub(V.controls.target).normalize();
       V.controls.target.set(c[0], c[1], c[2]); to.y = Math.max(to.y, 0.55); to.normalize(); V.camera.position.set(c[0], c[1], c[2]).addScaledVector(to, far); V.controls.update(); V.needs = true;
       V.pins.forEach(function (p, j) { p.el.classList.toggle('cm-on', j === i); });
+    };
+    /* three pictures from the same corner for the printed sheet (LS.compareSheet), as JSON: before, after, changed (numbered
+       where the changes are: at = [x, y] between 0 and 1), and the list of changes */
+    h.pictures = function () {
+      if (!h.v) return '';
+      var was = h.look, mode = V.state.mode, cam = V.camera, pos = cam.position.clone(), aim = V.controls.target.clone(), out = {}, grid = V.grid.visible;
+      if (was === 'align') { al = h.keep; put(); }
+      setLook('slide'); if (mode !== 'orbit') V.setMode('orbit');
+      function pic(look, w, hh) {
+        cam.aspect = w / hh; V.fit(); h.look = look;
+        var s = V.camera.position.clone().sub(V.controls.target).multiplyScalar(0.84); cam.position.copy(V.controls.target).add(s); cam.lookAt(V.controls.target); cam.updateMatrixWorld(true);
+        if (look === 'change') out.at = found.list.map(function (f) { var p = new T.Vector3(f.c[0] / kA, f.c[1] / kA, f.c[2] / kA).project(cam); return [(p.x + 1) / 2, (1 - p.y) / 2]; });
+        return V.snapshot(w, hh, false);
+      }
+      V.grid.visible = false;
+      out.before = pic('before', 1160, 860); out.after = pic('after', 1160, 860);
+      changes(); out.changed = pic('change', 1760, 920);
+      out.list = found.list.map(function (f) { return { kind: f.kind, w: f.w, d: f.d, h: f.h, up: f.up }; }); out.tol = h.tol; out.score = h.score;
+      V.grid.visible = grid; V.setMode(mode);
+      if (mode === 'orbit') { cam.position.copy(pos); V.controls.target.copy(aim); V.controls.update(); }
+      setLook(was === 'align' ? 'slide' : was);
+      return JSON.stringify(out);
     };
     function shot() {
       var side = h.look === 'side', im = new Image();

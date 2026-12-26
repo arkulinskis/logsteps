@@ -8,6 +8,7 @@
         <a class="ui-btn primary" href="#explore"><i class="ic ic-globe"></i>Explore public rooms</a>
       </div>
       <div anvil:name="pair_part">
+        <div class="pl-noprint">
         <div class="pc-head">
           <div class="pc-names">
             <a class="ui-btn ghost sm" href="#home" anvil:name="back_link"><i class="ic ic-back"></i>Your rooms</a>
@@ -15,7 +16,10 @@
             <anvil-component type="TextBox" name="title_box" prop:role='["pc-title-box"]'></anvil-component>
             <anvil-component type="Label" name="sub" prop:role='["fine-print"]'></anvil-component>
           </div>
-          <anvil-component type="Button" name="swap_button" prop:text="Swap before and after" prop:role='["btn", "ic-refresh"]'></anvil-component>
+          <div class="ui-row">
+            <anvil-component type="Button" name="swap_button" prop:text="Swap before and after" prop:role='["btn", "ic-refresh"]'></anvil-component>
+            <anvil-component type="Button" name="sheet_button" prop:text="Printable sheet" prop:role='["btn", "ic-print"]'></anvil-component>
+          </div>
         </div>
         <anvil-component type="Logsteps.Components.CompareView" name="view"></anvil-component>
         <anvil-component type="Label" name="match_text" prop:role='["fine-print", "cm-match"]'></anvil-component>
@@ -46,6 +50,15 @@
             <anvil-component type="Label" name="notes_text" prop:role='["sh-notes"]'></anvil-component>
             <a class="ui-btn" anvil:name="signup_link" href="#auth/signup">Scan your own rooms, free</a>
           </section>
+        </div>
+        </div>
+        <div anvil:name="sheet_part" class="pc-sheet">
+          <div class="pl-tools-main pl-noprint">
+            <anvil-component type="Button" name="print_button" prop:text="Print / Save as PDF" prop:role='["btn", "btn-primary", "ic-print"]'></anvil-component>
+            <anvil-component type="Button" name="png_button" prop:text="Download PNG" prop:role='["btn", "ic-download"]'></anvil-component>
+            <anvil-component type="Button" name="close_sheet" prop:text="Close the sheet" prop:role='["btn", "btn-ghost"]'></anvil-component>
+          </div>
+          <div class="pl-sheet" anvil:dom-node="sheet"></div>
         </div>
       </div>
     </div>

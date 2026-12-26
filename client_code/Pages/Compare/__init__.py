@@ -1,3 +1,5 @@
+import json
+
 import anvil.server
 from anvil import *
 from anvil.js import window
@@ -19,7 +21,8 @@ class Compare(CompareTemplate):
         self.visitor = visitor
         self.key = args[0] if args else ""
         self.pair: dict = {}
-        self.missing.visible = self.pair_part.visible = self.none_text.visible = False
+        self.png = ls.NULL
+        self.missing.visible = self.pair_part.visible = self.sheet_part.visible = self.none_text.visible = False
         state.set_control_attr(self.title_box, "aria-label", "Name of this before and after")
         self.changes.add_event_handler("x-look", self._look)
         r: dict = anvil.server.call("get_shared_compare" if visitor else "get_compare", self.key)
@@ -94,6 +97,33 @@ class Compare(CompareTemplate):
 
     def leave(self):
         self.view.dispose()
+
+    # ---------------------------------------------------------------- the printed sheet
+    @handle("sheet_button", "click")
+    def sheet_button_click(self, **event_args):
+        pictures = self.view.pictures()
+        if not pictures:
+            state.toast("The rooms are still loading.", "error")
+            return
+        self.sheet_part.visible = True
+        link = ls.page_url("#c/" + self.pair["token"]) if self.pair["shared"] and not self.pair.get("example") else ""
+        self.png = ls.LS.compareSheet(self.dom_nodes["sheet"], json.dumps(self.pair), pictures, link)
+        self.sheet_part.scroll_into_view(smooth=True)
+
+    @handle("print_button", "click")
+    def print_button_click(self, **event_args):
+        window.print()
+
+    @handle("png_button", "click")
+    def png_button_click(self, **event_args):
+        if self.png is not None:
+            name = "".join(c for c in self.pair["title"] if c.isalnum() or c in " -_").strip() or "before and after"
+            ls.LS.savePicture(self.png.png(), name + " sheet.png")
+            state.toast("Sheet saved", "ok")
+
+    @handle("close_sheet", "click")
+    def close_sheet_click(self, **event_args):
+        self.sheet_part.visible = False
 
     # ---------------------------------------------------------------- name, notes, sharing
     def _save(self, changes):

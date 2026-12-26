@@ -113,6 +113,65 @@
     });
   };
 
+  /* LS.compareSheet(el, pairJson, picturesJson, link): one page to hand over: before and after from the same corner, what
+     changed with numbers, the list, dates and notes (Pages/Compare). picturesJson is the view's pictures(). */
+  LS.compareSheet = function (el, pairJson, picturesJson, link) {
+    var pair = JSON.parse(pairJson), p = JSON.parse(picturesJson), c = document.createElement('canvas');
+    c.width = W; c.height = H; c.className = 'pl-canvas'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Sheet of ' + pair.title + ', before and after');
+    return Promise.all([picture(p.before), picture(p.after), picture(p.changed), picture(pair.brand && pair.brand.logo), link ? loadQR() : null, document.fonts && document.fonts.ready]).then(function (got) {
+      var x = c.getContext('2d'), tbx = W - M - TB, X0 = tbx + 40, maxW = TB - 80, y = M + 70, half = (tbx - M) / 2, top = 640;
+      function day(s) { return s.created ? new Date(s.created).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
+      function cover(im, bx, by, bw, bh) {   /* fill the box, cut what is over; returns where a point of the picture lands */
+        var s = Math.max(bw / im.width, bh / im.height), w = im.width * s, hh = im.height * s;
+        x.save(); x.beginPath(); x.rect(bx, by, bw, bh); x.clip(); x.drawImage(im, bx + (bw - w) / 2, by + (bh - hh) / 2, w, hh); x.restore();
+        return function (q) { return [bx + (bw - w) / 2 + q[0] * w, by + (bh - hh) / 2 + q[1] * hh]; };
+      }
+      function tag(t, bx, by) { x.font = font(600, 28, 'sans'); var w = x.measureText(t).width + 32; x.fillStyle = 'rgba(42,35,30,.88)'; x.fillRect(bx, by, w, 50); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t, bx + 16, by + 27); x.textBaseline = 'alphabetic'; }
+      x.fillStyle = '#fffcf7'; x.fillRect(0, 0, W, H); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      if (got[0]) cover(got[0], M, M, half, top);
+      if (got[1]) cover(got[1], M + half, M, half, top);
+      var spot = got[2] ? cover(got[2], M, M + top, tbx - M, H - 2 * M - top) : null;
+      x.fillStyle = '#fffcf7'; x.fillRect(M + half - 3, M, 6, top); x.fillRect(M, M + top - 3, tbx - M, 6);
+      tag('Before' + (day(pair.before) ? ' · ' + day(pair.before) : ''), M + 20, M + 20); tag('After' + (day(pair.after) ? ' · ' + day(pair.after) : ''), M + half + 20, M + 20);
+      tag('What changed. Orange: new. Blue: gone.', M + 20, M + top + 20);
+      if (spot) p.at.forEach(function (q, i) {
+        var s = spot(q); x.beginPath(); x.arc(s[0], s[1], 24, 0, 7); x.fillStyle = p.list[i].kind === 'new' ? '#b8431c' : '#1f5fae'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#fff'; x.stroke();
+        x.fillStyle = '#fff'; x.font = font(700, 26, 'sans'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), s[0], s[1] + 2); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      });
+      x.fillStyle = PAPER; x.fillRect(tbx, M, TB, H - 2 * M);
+      x.strokeStyle = INK; x.lineWidth = 4; x.strokeRect(M, M, W - 2 * M, H - 2 * M); x.lineWidth = 2; x.beginPath(); x.moveTo(tbx, M); x.lineTo(tbx, H - M); x.stroke();
+      y = letterhead(x, pair.brand, got[3], X0, y, maxW);
+      x.fillStyle = INK; x.font = font(600, 46, 'serif'); wrap(x, pair.title, maxW).slice(0, 3).forEach(function (l) { x.fillText(l, X0, y); y += 54; });
+      x.fillStyle = MUTED; x.font = font(500, 22, 'sans'); x.fillText('Printed ' + new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), X0, y); y += 52;
+      /* from the bottom up: what has to be there, then the list and the notes share the rest */
+      var end = H - M - 24 - (link ? 330 : 40);
+      x.font = font(500, 20, 'sans');
+      var small = wrap(x, 'This helps two people talk about a room. It isn\'t proof. Sizes are estimates from ordinary video. Differences under ' + LS.fmtLen(p.tol) + ' are left out, and small damage such as a scratch doesn\'t show.', maxW);
+      end -= small.length * 27; x.fillStyle = MUTED; small.forEach(function (l, i) { x.fillText(l, X0, end + 24 + i * 27); }); end -= 30;
+      x.font = font(500, 23, 'sans');
+      var notes = pair.notes ? wrap(x, pair.notes, maxW) : [], keep = notes.length ? Math.min(notes.length, 7) * 31 + 60 : 0;
+      x.fillStyle = INK; x.font = font(600, 28, 'sans'); x.fillText(p.list.length ? 'What changed' : 'No changes over ' + LS.fmtLen(p.tol), X0, y); y += 42;
+      var fits = Math.max(1, Math.floor((end - keep - y) / 60)), show = p.list.length > fits ? fits - 1 : p.list.length;
+      p.list.slice(0, show).forEach(function (f, i) {
+        x.beginPath(); x.arc(X0 + 18, y + 4, 18, 0, 7); x.fillStyle = f.kind === 'new' ? '#b8431c' : '#1f5fae'; x.fill();
+        x.fillStyle = '#fff'; x.font = font(700, 20, 'sans'); x.textAlign = 'center'; x.fillText(String(i + 1), X0 + 18, y + 11); x.textAlign = 'left';
+        x.fillStyle = INK; x.font = font(600, 23, 'sans'); x.fillText((f.kind === 'new' ? 'New' : 'Gone') + (f.up < 0.25 ? ', on the floor' : ', ' + LS.fmtLen(f.up) + ' up'), X0 + 50, y + 2);
+        x.fillStyle = MUTED; x.font = font(500, 19, 'mono'); x.fillText(LS.fmtLen(f.w) + ' × ' + LS.fmtLen(f.d) + ' × ' + LS.fmtLen(f.h) + ' high', X0 + 50, y + 28); y += 60;
+      });
+      if (show < p.list.length) { x.fillStyle = MUTED; x.font = font(500, 21, 'sans'); x.fillText('+ ' + (p.list.length - show) + ' more, in the 3D view', X0, y + 4); y += 44; }
+      if (notes.length) {
+        var room = Math.max(1, Math.floor((end - y - 44) / 31)); y += 10;
+        x.fillStyle = INK; x.font = font(600, 28, 'sans'); x.fillText('Notes', X0, y); y += 36; x.font = font(500, 23, 'sans');
+        if (notes.length > room) notes = notes.slice(0, room - 1).concat(['(more in the 3D view)']);
+        notes.forEach(function (l) { x.fillText(l, X0, y); y += 31; });
+      }
+      qrBlock(x, got[4], link, X0, maxW, 'See both in 3D');
+      x.fillStyle = MUTED; x.font = font(500, 20, 'sans'); x.fillText('Made with Logsteps · logsteps.com', X0, H - M - 24);
+      el.innerHTML = ''; el.appendChild(c);
+      return { canvas: c, png: function () { return c.toDataURL('image/png'); } };
+    });
+  };
+
   LS.planSheet = function (el, scanJson, opts) {
     var scan = typeof scanJson === 'string' ? JSON.parse(scanJson) : scanJson;
     opts = opts || {};

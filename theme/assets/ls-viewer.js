@@ -153,7 +153,8 @@
     V.el = el; V.opts = opts;
     el.classList.add('ls-view');
     V.renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
-    V.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    V.sharp = Math.min(window.devicePixelRatio || 1, 2); V.pr = V.sharp; V.pace = { n: 0, ms: 0, still: 0 };
+    V.renderer.setPixelRatio(V.sharp);
     V.renderer.localClippingEnabled = true;
     V.renderer.outputEncoding = T.sRGBEncoding;  // PLYLoader gives linear colours
     el.appendChild(V.renderer.domElement);
@@ -880,12 +881,29 @@
       if (V.replay.t >= 1) { V.replay.t = 1; V.replay.playing = false; if (V.replay.onTick) V.replay.onTick(1, null, true); }
       V._replayPose();
     }
-    if (V.needs || (V.controls.enabled && V.controls.enableDamping)) {
-      V._paint();
-      V._place();
-      V.needs = false;
-    }
+    var draw = V.needs;   /* the controls ask for a picture themselves (their change event): a still room costs nothing */
+    V.needs = false;
+    V._pace(draw);
+    if (draw || V.needs) { V.needs = false; V._paint(); V._place(); }
   };
+
+  /* Big rooms on a phone: when moving gets slow, draw fewer pixels until the room stands still, then draw it sharp again. */
+  Viewer.prototype._pace = function (moving) {
+    var V = this, p = V.pace, now = performance.now(), ms = now - (p.at || now);
+    p.at = now;
+    if (!moving) {
+      p.n = p.ms = 0;
+      if (V.pr < V.sharp && ++p.still > 10) { p.still = 0; V._pixels(V.sharp); }
+      return;
+    }
+    p.still = 0;
+    if (p.n++ < 2) return;           /* the first frames after a pause say nothing about speed */
+    p.ms += ms;
+    if (p.n < 10) return;
+    if (p.ms / (p.n - 2) > 36 && V.pr > 0.75) V._pixels(Math.max(0.75, V.pr * 0.7));
+    p.n = p.ms = 0;
+  };
+  Viewer.prototype._pixels = function (r) { this.pr = r; this.renderer.setPixelRatio(r); this.needs = true; };
 
   /* One picture. A page that shows two rooms (ls-compare.js) sets V.paint and draws the parts itself. */
   Viewer.prototype._paint = function () { if (this.paint) this.paint(); else this.renderer.render(this.scene, this.active); };

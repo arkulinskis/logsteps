@@ -760,15 +760,15 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="s39d3vn" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=dcbd2b1d57">
-    <link rel="stylesheet" href="_/theme/app.css?v=6da8719872">
+    <link rel="stylesheet" href="_/theme/app.css?v=14a1442faa">
     <script src="_/theme/app-kit.js?v=8dc88407d9"></script>
     <script src="_/theme/ls-kit.js?v=ab62f9397a"></script>
-    <script src="_/theme/ls-viewer.js?v=1bf60f3141"></script>
+    <script src="_/theme/ls-viewer.js?v=928ce9f217"></script>
     <script src="_/theme/ls-cards.js?v=87dd4d52b1"></script>
     <script src="_/theme/ls-screens.js?v=70b40665ab"></script>
-    <script src="_/theme/ls-plan.js?v=2ca0656f7a"></script>
+    <script src="_/theme/ls-plan.js?v=d52eb5202e"></script>
     <script defer src="_/theme/ls-mini.js?v=a93566e88b"></script>
-    <script defer src="_/theme/ls-compare.js?v=a283e26f0d"></script>
+    <script defer src="_/theme/ls-compare.js?v=d53da6c43b"></script>
 package_name: Logsteps
 runtime_options:
   client_version: '3'

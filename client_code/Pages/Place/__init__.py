@@ -59,6 +59,10 @@ class Place(PlaceTemplate):
         self.room = r["scan"]
         self.room_part.visible = True
         self.room_title.text = self.room["title"]
+        self.back_button.text = "Back to " + (r.get("home") or "the home")
+        rooms = r.get("rooms") or []
+        self.room_links.visible = len(rooms) > 1
+        self.room_links.items = [dict(x, home=self.key, on=x["id"] == room_token) for x in rooms]
         window.document.title = "%s · Logsteps" % self.room["title"]
 
     @handle("", "show")

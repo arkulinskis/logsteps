@@ -13,6 +13,7 @@
           <anvil-component type="Button" name="back_button" prop:text="Back to the home" prop:role='["btn", "btn-sm", "ic-back"]'></anvil-component>
           <anvil-component type="Label" name="room_title" prop:role='["pc-h2"]'></anvil-component>
         </div>
+        <nav class="pc-roomlinks" aria-label="Rooms of this home"><anvil-component type="RepeatingPanel" name="room_links" prop:item_template="Logsteps.Items.RoomLink" prop:role='["contents"]'></anvil-component></nav>
         <anvil-component type="Logsteps.Components.Viewer" name="viewer" prop:view_role="sh-view"></anvil-component>
       </div>
 

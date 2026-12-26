@@ -124,7 +124,7 @@ def compare_dict(c, me, owner):
     scope = "o" if owner else "c-" + c["token"]
     out = {"title": c["title"], "notes": c["notes"] or "", "token": c["token"], "shared": bool(c["shared"]), "can_edit": owner,
            "before": _side(c["before"], me, scope), "after": _side(c["after"], me, scope), "align": c["align"] or None,
-           "author": C.public_name(c["owner"]), "updated": C.iso(c["updated"])}
+           "author": C.public_name(c["owner"]), "updated": C.iso(c["updated"]), "brand": brand_of(c["owner"])}
     if owner:
         out["id"] = c.get_id()
     return out
@@ -257,13 +257,17 @@ def get_home_room(token, scan_token):
     """One room of a shared home, opened in full (its own link may be off: the home's link is what allows it)."""
     if token == "example":
         slug = str(scan_token).replace("example-", "", 1)
-        return C.ok(scan=example_scan(slug)) if slug in DemoScenes.SCENES else C.fail("That example doesn't exist.")
+        if slug not in DemoScenes.SCENES:
+            return C.fail("That example doesn't exist.")
+        home = example_home()
+        return C.ok(scan=example_scan(slug), home=home["title"], rooms=[{"id": r["id"], "title": r["title"]} for r in home["rooms"]])
     h = _by_token("homes", token)
-    for e, s in _rooms(h) if h is not None else []:
-        if s["token"] == scan_token and e.get("show", True):
+    shown = [s for e, s in _rooms(h) if e.get("show", True)] if h is not None else []
+    for s in shown:
+        if s["token"] == scan_token:
             d = Scans.detail(s, C.me(), shared=True, scope="h-" + token)
             d.update({"id": s["token"], "can_edit": False, "visibility": "", "hearts": 0, "views": 0})
-            return C.ok(scan=d)
+            return C.ok(scan=d, home=h["title"], rooms=[{"id": r["token"], "title": r["title"]} for r in shown])
     return C.fail("This room isn't shared (any more).")
 
 

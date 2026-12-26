@@ -47,6 +47,10 @@ class CompareView(CompareViewTemplate):
         if self.h is not None and self.h.ready():
             self.h.look_(name)
 
+    def pictures(self):
+        """JSON with the pictures and the list for the printed sheet, or "" while the rooms load."""
+        return str(self.h.pictures() or "") if self.h is not None and self.h.ready() else ""
+
     def dispose(self):
         if self.h is not None:
             self.h.dispose()
