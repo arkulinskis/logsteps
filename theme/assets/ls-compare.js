@@ -152,9 +152,19 @@
     var cell = Math.max(0.05, tol / 3), D, r = Math.max(1, Math.round(tol / cell));
     for (;;) { D = [0, 1, 2].map(function (q) { return Math.ceil((mx[q] - mn[q]) / cell) + 1 + 2 * r; }); if (D[0] * D[1] * D[2] < 9e6) break; cell *= 1.3; r = Math.max(1, Math.round(tol / cell)); }
     function at(p, i) { return (Math.floor((p[i] - mn[0]) / cell) + r) + D[0] * ((Math.floor((p[i + 1] - mn[1]) / cell) + r) + D[1] * (Math.floor((p[i + 2] - mn[2]) / cell) + r)); }
+    /* 1 for points on something, 0 for strays floating alone in the room: grown to a box, one stray would hide a chair */
+    function firm(p) {
+      var S = 0.16, vox = new Map(), near = new Map(), keys = new Float64Array(p.length / 3), ok = new Uint8Array(p.length / 3), i, key, typical = [];
+      for (i = 0; i < p.length; i += 3) { key = 1 + Math.floor((p[i] - mn[0]) / S) + 4096 * (1 + Math.floor((p[i + 1] - mn[1]) / S) + 4096 * (1 + Math.floor((p[i + 2] - mn[2]) / S))); keys[i / 3] = key; vox.set(key, (vox.get(key) || 0) + 1); }
+      vox.forEach(function (n) { for (var q = 0; q < n; q += 8) typical.push(n); }); typical.sort(function (x, y) { return x - y; });
+      var need = Math.max(3, (typical[typical.length >> 1] || 0) * 0.6);
+      vox.forEach(function (n, k0) { for (var x = -1, sum = 0; x < 2; x++) for (var y = -1; y < 2; y++) for (var z = -1; z < 2; z++) sum += vox.get(k0 + x + 4096 * (y + 4096 * z)) || 0; near.set(k0, sum >= need ? 1 : 0); });
+      for (i = 0; i < keys.length; i++) ok[i] = near.get(keys[i]);
+      return ok;
+    }
     function grown(p) {
-      var g = new Uint8Array(D[0] * D[1] * D[2]);
-      for (var i = 0; i < p.length; i += 3) g[at(p, i)] = 1;
+      var g = new Uint8Array(D[0] * D[1] * D[2]), ok = firm(p);
+      for (var i = 0; i < p.length; i += 3) if (ok[i / 3]) g[at(p, i)] = 1;
       [1, D[0], D[0] * D[1]].forEach(function (st, ax) {
         var len = D[ax], o1 = ax === 0 ? D[0] : 1, n1 = ax === 0 ? D[1] : D[0], o2 = ax === 2 ? D[0] : D[0] * D[1], n2 = ax === 2 ? D[1] : D[2], line = new Uint8Array(len);
         for (var a = 0; a < n1; a++) for (var b = 0; b < n2; b++) {

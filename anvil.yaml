@@ -773,7 +773,7 @@ native_deps:
     <script src="_/theme/ls-screens.js?v=70b40665ab"></script>
     <script src="_/theme/ls-plan.js?v=dfb665d535"></script>
     <script defer src="_/theme/ls-mini.js?v=f15c518b8b"></script>
-    <script defer src="_/theme/ls-compare.js?v=96df6fd485"></script>
+    <script defer src="_/theme/ls-compare.js?v=99051d8d93"></script>
 package_name: Logsteps
 runtime_options:
   client_version: '3'
