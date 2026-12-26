@@ -72,6 +72,14 @@ station/         logsteps_station.py (GPU computer; NOT in Anvil), README, test_
 tools/           check.py, assets.py, make_demo_scans.py, make_icons.py, build_icons.py, ui_test.py + ui/, live/, testing/
 ```
 
+**Homes, before and after, previews (New Dawn, Dec 2026):** server Homes.py (tables `homes`, `compares`; limits; `users.brand`),
+Minis.py (`scan_versions.mini`: about 9,000 points, "LSM1" format, built on first request), Previews.py (`/room/`, `/rooms/`, sitemap),
+lifetime_config.py. Client Pages/Place, Pages/Compare, Components/RoomTable (ls-mini.js) and CompareView (ls-compare.js), groups.py.
+File tickets carry a scope checked live in Files.py: "o" owner, "s" share link, "h-<token>" home, "c-<token>" before and after.
+What a link shows: `scans.extras["share"]` {footage, preview, search}. Names for strangers: `common.public_name`, never the email.
+Honest words: sizes are estimates, a before and after isn't proof, examples say they were made on a computer, no promise about how
+long a scan waits while the scan computer is off.
+
 **Tables** (anvil.yaml db_schema, all server-only): `users` (+ display_name, is_admin, is_demo, last_seen,
 samples_given, legal_*), `app_settings`, `feedback`, `scans` (owner, title, room, status
 capturing|queued|processing|ready|failed, stage, progress, visibility private|link|public, token, source

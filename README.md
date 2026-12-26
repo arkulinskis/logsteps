@@ -51,6 +51,14 @@ measurements and furniture boxes, notes, and a sign-up nudge. Every shared room 
   **set the real size** (2 clicks + the real length → "calibrated"), turn and recentre, colours (brightness, contrast,
   saturation, warmth), paint the selection, pins, undo/redo (12 steps), keyboard shortcuts, export PLY/GLB,
   **Save version** (uploads the edited points + surface; pins and the walk path move with the room).
+- **Homes** (`#place/<id>`, visitors `#h/<token>`, example `#h/example`): several rooms as small 3D models on one table;
+  drag, snap and turn them, choose which ones visitors see, one link that can be switched off or replaced, printable sheet.
+- **Before and after** (`#compare/<id>`, visitors `#c/<token>`, example `#c/example`): two scans lined up automatically under
+  one camera; slider, side by side, numbered list of what is new or gone. A help in a conversation, never proof.
+- **Link previews:** Copy link gives `/room/<token>`; the room's picture shows in messages only if the owner ticked it.
+  Search engines list a public room (`/rooms/<token>`, sitemap) only if ticked. Footage is left out of shared rooms unless ticked.
+- **Lifetime access** ($29 once, off until the App Secret `stripe_secret_key` is set): more homes and before-and-afters, own name and
+  logo on sheets (Profile). One home with 3 rooms and one before and after are free, like everything that was free before.
 - Hearts on shared rooms, and **Copy to my rooms** (a private copy to explore or edit).
 
 **For admins** (`#admin`; your admin email (App Secret `admin_emails`) becomes an admin on first sign-in):

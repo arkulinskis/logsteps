@@ -94,7 +94,7 @@ class Home(HomeTemplate):
         self.s_title.text, self.s_size.text = s["title"], ls.size_line(s)
         sample = s.get("source") == "sample"
         self.s_note.text = ("A sample room, made on a computer. Drag it to turn it." if sample else
-                            "Sizes are estimates from your walk. Drag the room to turn it.")
+                            "Sizes are estimates. Drag the room to turn it.")
         state.set_attr(self.s_open, "href", router.href("scan", s["id"]))
 
     @handle("shelf", "selected")
