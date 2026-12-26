@@ -16,6 +16,65 @@ db_schema:
     indexes: []
     server: full
     title: App settings
+  compares:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: owner
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: title
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: notes
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: token
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: shared
+      type: bool
+    - admin_ui:
+        order: 5
+        width: 200
+      name: before
+      target: scans
+      type: link_single
+    - admin_ui:
+        order: 6
+        width: 200
+      name: after
+      target: scans
+      type: link_single
+    - admin_ui:
+        order: 7
+        width: 200
+      name: align
+      type: simpleObject
+    - admin_ui:
+        order: 8
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 9
+        width: 200
+      name: updated
+      type: datetime
+    indexes: []
+    server: full
+    title: Before and afters
   error_log:
     client: none
     columns:
@@ -143,6 +202,110 @@ db_schema:
     indexes: []
     server: full
     title: Hearts
+  homes:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: owner
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: title
+      type: string
+    - admin_ui:
+        order: 2
+        width: 200
+      name: notes
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: token
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: shared
+      type: bool
+    - admin_ui:
+        order: 5
+        width: 200
+      name: rooms
+      type: simpleObject
+    - admin_ui:
+        order: 6
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 7
+        width: 200
+      name: updated
+      type: datetime
+    indexes: []
+    server: full
+    title: Homes
+  lifetime_purchases:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: user
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 220
+      name: email
+      type: string
+    - admin_ui:
+        order: 2
+        width: 110
+      name: status
+      type: string
+    - admin_ui:
+        order: 3
+        width: 90
+      name: amount
+      type: number
+    - admin_ui:
+        order: 4
+        width: 70
+      name: currency
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: session
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: payment_intent
+      type: string
+    - admin_ui:
+        order: 7
+        width: 180
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 8
+        width: 180
+      name: updated
+      type: datetime
+    - admin_ui:
+        order: 9
+        width: 220
+      name: note
+      type: string
+    indexes: []
+    server: full
+    title: Lifetime purchases
   scan_frames:
     client: none
     columns:
@@ -235,6 +398,11 @@ db_schema:
         width: 200
       name: is_demo
       type: bool
+    - admin_ui:
+        order: 12
+        width: 200
+      name: mini
+      type: media
     indexes: []
     server: full
     title: Scan versions
@@ -516,6 +684,11 @@ db_schema:
       client_hidden: false
       name: samples_given
       type: bool
+    - admin_ui:
+        order: 15
+        width: 200
+      name: brand
+      type: simpleObject
     indexes: []
     server: full
     title: Users
@@ -527,6 +700,8 @@ metadata:
 name: Logsteps
 native_deps:
   head_html: |
+    <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
+    <script defer src="_/theme/nd-stage.js?v=e8e42a9000"></script>
     <script src="_/theme/legal-kit.js?v=bb1304ee83"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/logsteps.json and run seo.py, not here) -->
     <link rel="canonical" href="https://logsteps.com/">

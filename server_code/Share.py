@@ -8,6 +8,7 @@ from anvil.tables import app_tables
 
 from . import common as C
 from . import DemoData
+from . import Homes
 from . import Scans
 
 
@@ -23,6 +24,11 @@ def _shared_scan(token):
     return None
 
 
+def _scope(s):
+    """Owners see their shared room exactly as visitors do; only a private one opens with the owner's own pass."""
+    return "s" if s["visibility"] in ("link", "public") else "o"
+
+
 @anvil.server.callable
 def get_shared(token):
     """A shared scan, for anyone with the link (signed in or not)."""
@@ -35,7 +41,7 @@ def get_shared(token):
     if token not in seen and not (me is not None and s["owner"] == me):
         s["views"] = (s["views"] or 0) + 1
         getattr(anvil.server, "session")["seen"] = (seen + [token])[-200:]
-    d = Scans.detail(s, me, shared=True)
+    d = Scans.detail(s, me, shared=True, scope=_scope(s))
     d["hearted"] = bool(me is not None and app_tables.hearts.get(scan=s, user=me))
     d["owner_view"] = bool(me is not None and s["owner"] == me)
     return C.ok(scan=d)
@@ -53,7 +59,7 @@ def list_explore(opts=None):
         rows = [s for s in rows if s["room"] == room]
     q = C.text(opts.get("q"), 60).lower()
     if q:
-        rows = [s for s in rows if q in (s["title"] or "").lower() or q in (s["notes"] or "").lower() or q in C.name_of(s["owner"]).lower()]
+        rows = [s for s in rows if q in (s["title"] or "").lower() or q in (s["notes"] or "").lower() or q in (s["owner"]["display_name"] or "").lower()]
     sort = opts.get("sort")
     if sort == "loved":
         rows.sort(key=lambda s: -(s["hearts"] or 0))
@@ -104,15 +110,15 @@ def remix(token):
     v = s["current"]
     if v is None:
         return C.fail("This scan has no 3D model yet.")
-    title = C.text("%s (copy)" % s["title"], 80) if s["owner"] == me else C.text("%s, from %s" % (s["title"], C.name_of(s["owner"])), 80)
+    title = C.text("%s (copy)" % s["title"], 80) if s["owner"] == me else C.text("%s, from %s" % (s["title"], C.public_name(s["owner"])), 80)
     n = app_tables.scans.add_row(owner=me, title=title, room=s["room"], notes=s["notes"] or "", status="ready", stage="", progress=1,
                                  visibility="private", token=C.new_token(), source="remix", settings={}, created=C.now(),
                                  updated=C.now(), frame_count=0, views=0, hearts=0, annotations=s["annotations"] or [],
                                  path=s["path"] or [], scale_source=s["scale_source"], thumb=s["thumb"], thumb_asset=s["thumb_asset"],
                                  cover=s["cover"], is_demo=False)
-    Scans.add_version(n, me, "remix", "Copied from %s" % C.name_of(s["owner"]), cloud=v["cloud"], mesh=v["mesh"],
+    Scans.add_version(n, me, "remix", "Copied from %s" % C.public_name(s["owner"]), cloud=v["cloud"], mesh=v["mesh"],
                       asset=v["asset"], mesh_asset=v["mesh_asset"], stats=v["stats"])
-    ex = Scans.extras_of(s)
+    ex = {k: x for k, x in Scans.extras_of(s).items() if k != "share"}  # the copy starts with nothing shared
     if ex:
         Scans.set_extras(n, **ex)
     return C.ok(scan_id=n.get_id())
@@ -127,7 +133,8 @@ def get_plan(token):
     if s is None:
         return C.fail("This room isn't shared (any more), or the link is wrong.")
     me = C.me()
-    d = Scans.detail(s, me, shared=True)
+    d = Scans.detail(s, me, shared=True, scope=_scope(s))
+    d["brand"] = Homes.brand_of(s["owner"])
     d["owner_view"] = bool(me is not None and s["owner"] == me)
     d["shared_link"] = s["visibility"] in ("link", "public")
     return C.ok(scan=d)

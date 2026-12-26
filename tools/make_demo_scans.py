@@ -33,6 +33,7 @@ class Scene(object):
         self.rng = random.Random(seed)
         self.pts = []
         self.density = density
+        self.moved = None  # (degrees, x, z): a second walk never starts in the same place
         self.lights = []  # (x, y, z, strength)
 
     # -------------------------------------------------- sampling
@@ -153,11 +154,25 @@ class Scene(object):
             dx, dz = math.cos(look), math.sin(look)
             dy = -0.12 + 0.14 * math.sin(i * 0.13)
             m = math.sqrt(dx * dx + dy * dy + dz * dz)
+            if self.moved:
+                (x, z), (ox, oz) = self.turned(x, z), self.turned(0, 0)
+                ex, ez = self.turned(dx, dz)
+                dx, dz = ex - ox, ez - oz
             out.append([round(x, 3), round(y, 3), round(z, 3), round(dx / m, 3), round(dy / m, 3), round(dz / m, 3), i])
         return out
 
+    def turned(self, x, z):
+        a, dx, dz = self.moved
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        return x * c + z * s + dx, -x * s + z * c + dz
+
     def write(self):
         pts = self.pts
+        if self.moved:
+            pts = []
+            for (x, y, z), c in self.pts:
+                nx, nz = self.turned(x, z)
+                pts.append(((nx, y, nz), c))
         head = ("ply\nformat binary_little_endian 1.0\ncomment Logsteps demo scan (procedural, made up)\nelement vertex %d\n"
                 "property float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n" % len(pts))
         buf = bytearray(head.encode("ascii"))
@@ -165,11 +180,21 @@ class Scene(object):
         for (p, c) in pts:
             buf += pack(p[0], p[1], p[2], c[0], c[1], c[2])
         (ASSETS / ("demo-%s.ply" % self.slug)).write_bytes(bytes(buf))
+        (ASSETS / ("demo-%s-mini.bin" % self.slug)).write_bytes(minis().build(bytes(buf)))
         xs = [p[0] for p, _ in pts]
         ys = [p[1] for p, _ in pts]
         zs = [p[2] for p, _ in pts]
         return {"points": len(pts), "bbox": [round(min(xs), 3), round(min(ys), 3), round(min(zs), 3), round(max(xs), 3), round(max(ys), 3), round(max(zs), 3)],
                 "size": [round(self.w, 2), round(self.d, 2), round(self.h, 2)], "bytes": len(buf)}
+
+
+def minis():
+    """server_code/Minis.py (the small copies are made by the same code as members' rooms)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("Minis", SERVER / "Minis.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
 def cross(a, b):
@@ -284,8 +309,11 @@ def leaves(c1="#3f6b3a", c2="#7aa35a"):
 
 
 # ------------------------------------------------------------------ the rooms
-def loft():
-    s = Scene("loft", 6.2, 4.8, 2.9, 11)
+def loft(after=False):
+    """after=True: the same room walked again months later (for the before-and-after example): coffee table, plant and
+    pendant gone, an armchair, a desk and a lower shelf new, the lamp moved, and the scan turned and shifted like a second
+    walk really is."""
+    s = Scene("loft-after" if after else "loft", 6.2, 4.8, 2.9, 23 if after else 11)
     s.shell(planks("#b98b5c", "#8a5f3a"), "#efe7dc", windows={"n": [(0.18, 0.28, 0.62, 0.86)]},
             wall_overrides={"w": bricks("#a8553a", "#7f3c28", axis=2)})
     s.lights.append((0, 2.6, 0, 0.12))
@@ -298,6 +326,8 @@ def loft():
     s.box(0.9, 0.0, 1.2, 1.1, 0.62, 2.1, sofa)
     for i, c in enumerate(("#d9b26a", "#c2522b", "#e8dfd0")):
         s.box(-1.2 + i * 0.75, 0.42, 1.7, -0.75 + i * 0.75, 0.78, 1.85, c, 1.4)   # cushions
+    if after:
+        return loft_after(s)
     s.box(-0.95, 0.36, 0.25, 0.45, 0.42, 0.95, "#6b4329", 1.3)                  # coffee table top
     for (x, z) in ((-0.9, 0.3), (0.4, 0.3), (-0.9, 0.9), (0.4, 0.9)):
         s.box(x - 0.025, 0, z - 0.025, x + 0.025, 0.36, z + 0.025, "#4a2e1d", 2)
@@ -320,6 +350,26 @@ def loft():
     s.cylinder(0, 0, 0.18, 2.55, 2.75, "#2a231e", 1.5)                          # pendant
     s.speckles(900)
     return s, {"title": "Maple Street loft", "room": "living", "notes": "Our living room before the repaint. The brick wall stays!"}
+
+
+def loft_after(s):
+    s.box(2.75, 0, -1.6, 3.1, 2.2, -0.2, "#e9e1d4")                              # the bookshelf stayed
+    for k in range(5):
+        s.quad((2.76, 0.25 + k * 0.42, -1.55), (0, 0, 1.3), (0, 0.3, 0), books(["#c2522b", "#4f7f6a", "#d9b26a", "#2a4b6a", "#efe7dc", "#7a3b2e"]), 2.0)
+    s.box(-0.9, 0, -2.4, 0.9, 0.5, -1.98, "#3b2a20")                            # TV console and TV stayed
+    s.box(-0.75, 0.95, -2.39, 0.75, 1.78, -2.33, "#141210", 1.4)
+    s.box(-2.95, 0.70, -2.0, -2.25, 0.75, -0.5, "#d9b48a", 1.4)                 # a desk under the brick wall
+    for (x, z) in ((-2.9, -1.95), (-2.3, -1.95), (-2.9, -0.55), (-2.3, -0.55)):
+        s.box(x - 0.025, 0, z - 0.025, x + 0.025, 0.7, z + 0.025, "#2a231e", 2)
+    s.box(-2.92, 0.75, -1.5, -2.88, 1.1, -0.95, "#141210", 2)                   # a screen on it
+    s.box(1.75, 0, 0.55, 2.55, 0.42, 1.3, "#c98b3f")                            # an armchair where the lamp was
+    s.box(2.35, 0.42, 0.55, 2.55, 0.9, 1.3, "#c98b3f")
+    s.cylinder(-2.6, 1.9, 0.015, 0, 1.55, "#2a231e", 3, cap=False)              # the lamp, moved to the other corner
+    s.cylinder(-2.6, 1.9, 0.22, 1.45, 1.75, "#f2e3c6", 1.6)
+    s.lights.append((-2.6, 1.6, 1.9, 0.22))
+    s.speckles(900)
+    s.moved = (17.0, 0.35, -0.22)
+    return s, {"title": "Maple Street loft, after", "room": "living", "notes": "The same room, walked again after the changes."}
 
 
 def kitchen():
@@ -421,7 +471,8 @@ def gallery():
     return s, {"title": "Studio gallery hallway", "room": "hallway", "notes": "For planning the spring show. Spots every 1.6 m."}
 
 
-SCENES = [("loft", loft, "maya"), ("kitchen", kitchen, "theo"), ("office", office, "ines"), ("bedroom", bedroom, "kofi"), ("gallery", gallery, "maya")]
+SCENES = [("loft", loft, "maya"), ("kitchen", kitchen, "theo"), ("office", office, "ines"), ("bedroom", bedroom, "kofi"), ("gallery", gallery, "maya"),
+          ("loft-after", lambda: loft(True), "maya")]
 
 
 def main():

@@ -33,28 +33,55 @@ MAX_MEASURES, MAX_FITS = 40, 20
 
 
 # ----------------------------------------------------------------------------------------------- shared views
-def file_url(scan, what, extra=""):
-    return "_/api/file/%s/%s?t=%s%s" % (scan["token"], what, C.ticket(scan["token"]), extra)
+def file_url(scan, what, extra="", scope="s"):
+    return "_/api/file/%s/%s?t=%s%s" % (scan["token"], what, C.ticket(scan["token"], scope), extra)
 
 
-def version_urls(scan, v):
+def share_of(scan):
+    """What the owner picked for people with the link: {footage, preview, search}. Footage (the camera pictures) and
+    search engines are off until chosen; the link preview is on for public rooms only, unless the owner says otherwise."""
+    x = extras_of(scan).get("share")
+    x = x if isinstance(x, dict) else {}
+    public = scan["visibility"] == "public"
+    return {"footage": bool(x.get("footage")), "preview": bool(x.get("preview", public)),
+            "search": bool(public and x.get("search"))}
+
+
+def scope_for(scan, me):
+    return "o" if me is not None and (scan["owner"] == me or C.is_admin(me)) else "s"
+
+
+def version_urls(scan, v, scope="s"):
     if v is None:
         return None, None
-    cloud = ("_/theme/" + v["asset"]) if v["asset"] else (file_url(scan, "cloud", "&v=%d" % v["n"]) if v["cloud"] else None)
-    mesh = ("_/theme/" + v["mesh_asset"]) if v["mesh_asset"] else (file_url(scan, "mesh", "&v=%d" % v["n"]) if v["mesh"] else None)
+    cloud = ("_/theme/" + v["asset"]) if v["asset"] else (file_url(scan, "cloud", "&v=%d" % v["n"], scope) if v["cloud"] else None)
+    mesh = ("_/theme/" + v["mesh_asset"]) if v["mesh_asset"] else (file_url(scan, "mesh", "&v=%d" % v["n"], scope) if v["mesh"] else None)
     return cloud, mesh
 
 
-def thumb_url(scan):
+def mini_url(scan, scope="s"):
+    """The small copy of the room (Minis.py: about 7,000 points, 60 KB) for the 3D models on Home and in homes."""
+    v = scan["current"]
+    if v is None:
+        return None
+    if v["asset"]:
+        return "_/theme/" + v["asset"].replace(".ply", "-mini.bin")
+    return file_url(scan, "mini", "&v=%d" % v["n"], scope) if v["cloud"] or v["mesh"] else None
+
+
+def thumb_url(scan, scope="s"):
     if scan["thumb"] is not None:
-        return file_url(scan, "thumb", "&h=" + C.stamp(scan["updated"]))
+        return file_url(scan, "thumb", "&h=" + C.stamp(scan["updated"]), scope)
     if scan["thumb_asset"]:
         return "_/theme/" + scan["thumb_asset"]
     return None
 
 
-def cover_url(scan):
-    return file_url(scan, "cover") if scan["cover"] is not None else None
+def cover_url(scan, scope="s"):
+    """A picture from the camera: only for the owner, or for visitors when the owner shares the footage."""
+    if scan["cover"] is None or (scope != "o" and not share_of(scan)["footage"]):
+        return None
+    return file_url(scan, "cover", "", scope)
 
 
 def station_state():
@@ -123,7 +150,8 @@ def set_extras(row, **parts):
         return False
 
 
-def card(scan, me=None):
+def card(scan, me=None, scope=None):
+    scope = scope or scope_for(scan, me)
     v = scan["current"]
     stats = (v["stats"] if v is not None else None) or {}
     k, _, _ = scale_info(scan, stats)
@@ -139,8 +167,9 @@ def card(scan, me=None):
             "created": C.iso(scan["created"]), "updated": C.iso(scan["updated"]), "frames": scan["frame_count"] or 0,
             "points": stats.get("points") or 0, "faces": stats.get("faces") or 0, "size": size,
             "area": area, "has_mesh": bool(v is not None and (v["mesh"] or v["mesh_asset"])),
-            "thumb": thumb_url(scan), "cover": cover_url(scan), "hearts": scan["hearts"] or 0, "views": scan["views"] or 0,
-            "author": C.name_of(scan["owner"]), "demo": bool(scan["is_demo"]),
+            "thumb": thumb_url(scan, scope), "cover": cover_url(scan, scope), "mini": mini_url(scan, scope),
+            "scale_k": k, "hearts": scan["hearts"] or 0, "views": scan["views"] or 0,
+            "author": C.public_name(scan["owner"]), "demo": bool(scan["is_demo"]),
             "mine": me is not None and scan["owner"] == me}
 
 
@@ -148,24 +177,28 @@ def versions_of(scan):
     return list(app_tables.scan_versions.search(tables.order_by("n", ascending=False), scan=scan))
 
 
-def detail(scan, me, shared=False):
-    d = card(scan, me)
+def detail(scan, me, shared=False, scope=None):
+    scope = scope or scope_for(scan, me)
+    d = card(scan, me, scope)
     v = scan["current"]
-    cloud, mesh = version_urls(scan, v)
+    cloud, mesh = version_urls(scan, v, scope)
+    share = share_of(scan)
     can_edit = me is not None and (scan["owner"] == me or (C.is_admin(me) and not shared))
     k, source, ref = scale_info(scan, (v["stats"] if v is not None else None) or {})
     ex = extras_of(scan)
     d.update({"notes": scan["notes"] or "", "error": scan["error"] or "", "path": scan["path"] or [],
               "annotations": scan["annotations"] or [], "scale_source": source, "scale_k": k, "scale_ref": ref,
               "measures": clean_measures(ex.get("measures")), "fits": clean_fits(ex.get("fits")),
-              "settings": scan["settings"] or {}, "process_ms": scan["process_ms"], "can_edit": bool(can_edit),
+              "can_edit": bool(can_edit),
               "model": {"cloud": cloud, "mesh": mesh, "n": v["n"] if v is not None else None,
                         "stats": (v["stats"] if v is not None else None) or {}},
-              "frames_url": file_url(scan, "frame") if (scan["frame_count"] or 0) and (can_edit or not shared or scan["visibility"] != "private") else None,
-              "capture": scan["capture"] or {}})
+              "frames_url": file_url(scan, "frame", "", scope) if (scan["frame_count"] or 0) and (scope == "o" or share["footage"]) else None})
+    if scope == "o":
+        d.update({"settings": scan["settings"] or {}, "process_ms": scan["process_ms"], "capture": scan["capture"] or {},
+                  "share": share})
     if can_edit and not shared:
         d["versions"] = [{"n": x["n"], "source": x["source"], "note": x["note"] or "", "created": C.iso(x["created"]),
-                          "author": C.name_of(x["author"]), "stats": x["stats"] or {}, "current": v is not None and x == v,
+                          "author": C.public_name(x["author"]), "stats": x["stats"] or {}, "current": v is not None and x == v,
                           "has_mesh": bool(x["mesh"] or x["mesh_asset"])} for x in versions_of(scan)]
         d["share_url_part"] = "#s/" + scan["token"]
     if scan["status"] in ("queued", "processing"):
@@ -331,6 +364,14 @@ def update_scan(scan_id, changes):
         if changes["visibility"] != "private" and s["status"] != "ready":
             return C.fail("You can share a scan once its 3D model is ready.")
         s["visibility"] = changes["visibility"]
+    if isinstance(changes.get("share"), dict):
+        cur = extras_of(s).get("share")
+        cur = dict(cur) if isinstance(cur, dict) else {}
+        cur.update({k: bool(v) for k, v in changes["share"].items() if k in ("footage", "preview", "search")})
+        if not set_extras(s, share=cur):
+            return C.fail(NEEDS_SCHEMA)
+    if s["visibility"] != "public" and (extras_of(s).get("share") or {}).get("search"):
+        set_extras(s, share=dict(extras_of(s)["share"], search=False))  # going public again asks again
     touch(s)
     return C.ok(scan=detail(s, me))
 
@@ -348,6 +389,8 @@ def reset_link(scan_id):
 
 
 def _delete(s):
+    from . import Homes  # leaves its homes and before-and-afters (Homes imports this module)
+    Homes.forget(s)
     for t in (app_tables.hearts, app_tables.scan_frames):
         for r in t.search(scan=s):
             r.delete()
@@ -417,7 +460,7 @@ def set_thumb(scan_id, image):
     kind = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
     s["thumb"] = C.blob(kind, data, "thumb." + ("png" if kind == "image/png" else "jpg"))
     touch(s)
-    return C.ok(thumb=thumb_url(s))
+    return C.ok(thumb=thumb_url(s, "o"))
 
 
 def clean_annotations(items):

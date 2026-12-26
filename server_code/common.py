@@ -77,6 +77,11 @@ def name_of(user):
     return user["display_name"] or (user["email"] or "Someone").split("@")[0].capitalize()
 
 
+def public_name(user):
+    """The name strangers may see: only one the person typed (never built from their email address)."""
+    return ((user["display_name"] if user is not None else "") or "").strip() or "a member"
+
+
 def row_by_id(table, row_id):
     """get_by_id that returns None for a missing or malformed id (ids come from the browser)."""
     if not isinstance(row_id, str) or not row_id:
@@ -145,21 +150,25 @@ def _sig(text):
     return _b64.urlsafe_b64encode(mac[:18]).decode("ascii").rstrip("=")
 
 
-def ticket(token, hours=8):
-    """A signed, expiring pass for one scan's files: "<expiry>.<signature>". Rounded to the hour so URLs stay cacheable."""
+def ticket(token, scope="s", hours=8):
+    """A signed, expiring pass for one scan's files: "<expiry>.<scope>.<signature>", rounded to the hour so URLs stay
+    cacheable. scope says why this person may see the room, and Files.py checks it again on every download:
+    "o" the owner (or an admin) · "s" the room's own share link · "h-<token>" a shared home · "c-<token>" a shared
+    before and after. So turning sharing off also stops links that were already handed out."""
     exp = (int(_time.time()) // 3600 + hours + 1) * 3600
-    return "%d.%s" % (exp, _sig("%s|%d" % (token, exp)))
+    return "%d.%s.%s" % (exp, scope, _sig("%s|%d|%s" % (token, exp, scope)))
 
 
-def ticket_ok(token, t):
+def ticket_scope(token, t):
+    """The scope of a valid ticket, or None (forged, expired, or from before scopes existed)."""
     try:
-        exp, sig = str(t).split(".", 1)
+        exp, scope, sig = str(t).split(".", 2)
         exp = int(exp)
     except (ValueError, AttributeError):
-        return False
+        return None
     if exp < _time.time():
-        return False
-    return _hmac.compare_digest(sig, _sig("%s|%d" % (token, exp)))
+        return None
+    return scope if _hmac.compare_digest(sig, _sig("%s|%d|%s" % (token, exp, scope))) else None
 
 
 def b64bytes(s, limit):

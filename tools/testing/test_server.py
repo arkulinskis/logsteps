@@ -381,7 +381,56 @@ if "legal_server" in M:
 
 # ---------------------------------------------------------------------------------- every callable is covered by a permission check
 # A callable that changes data without require_user / a C.require_* check is a security hole. List the public ones here.
-PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "get_shared", "list_explore", "legal_state", "legal_accept"}
+# ---------------------------------------------------------------------------------- homes, before and after, previews (New Dawn)
+Previews = M["Previews"]
+as_user(ana)
+r1 = [x for x in T.scans.search(owner=ana) if x["status"] == "ready"][0]
+r2 = T.scans.get_by_id(ok(call("remix", T.scans.get(title="Sunny kitchen, flat 4B")["token"]))["scan_id"])
+r1["visibility"] = "private"
+home = ok(call("create_home", "Flat 4B", [r1.get_id(), r2.get_id()]))["home"]
+assert len(home["rooms"]) == 2 and home["rooms"][1]["x"] > 1 and not home["shared"]
+bad(call("get_shared_home", home["token"]), "private until shared")
+hid = home["id"]
+ok(call("update_home", hid, {"shared": True, "show": {r2.get_id(): False}, "place": {r1.get_id(): {"x": 1, "z": 2, "a": 450}}}))
+as_user(None)
+seen = ok(call("get_shared_home", home["token"]))["home"]
+assert len(seen["rooms"]) == 1 and seen["rooms"][0]["a"] == 90 and "id" not in seen, "hidden rooms stay hidden"
+room = ok(call("get_home_room", home["token"], r1["token"]))["scan"]
+bad(call("get_home_room", home["token"], r2["token"]), "a hidden room can't be opened")
+bad(call("get_shared", r1["token"]), "the room's own link stays off")
+mini = seen["rooms"][0]["mini"]
+def fetch(url):
+    pth, q_ = url[len("_/api"):].split("?")
+    return run("GET", pth, {}, None, dict(x.split("=", 1) for x in q_.split("&")))[0]
+if mini.startswith("_/api"):
+    assert fetch(room["model"]["cloud"]) == 200
+    as_user(ana); ok(call("update_home", hid, {"shared": False})); as_user(None)
+    assert fetch(room["model"]["cloud"]) == 403, "switching the link off stops links already handed out"
+as_user(ana)
+pair = ok(call("create_compare", r1.get_id(), r2.get_id()))["id"]
+bad(call("create_compare", r1.get_id(), r1.get_id()))
+ok(call("update_compare", pair, {"align": {"a": 17, "x": .3, "z": -.2, "y": 0}, "shared": True}))
+tok_c = call("get_compare", pair)["pair"]["token"]
+as_user(None)
+assert ok(call("get_shared_compare", tok_c))["pair"]["align"]["a"] == 17
+assert ok(call("get_shared_compare", "example"))["pair"]["after"]["points"] > 0 and len(ok(call("get_shared_home", "example"))["home"]["rooms"]) == 4
+as_user(ana)
+ok(call("update_scan", r1.get_id(), {"visibility": "link", "title": "Secret loft"}))
+page = lambda tok_, f=Previews.room_link: f(tok_).body.get_bytes().decode()
+assert "Secret loft" not in page(r1["token"]) and "noindex" in page(r1["token"]), "a link room's preview is off until chosen"
+ok(call("update_scan", r1.get_id(), {"share": {"preview": True, "search": True}}))
+assert "Secret loft" in page(r1["token"]) and Previews.room_page(r1["token"]).status == 404, "search needs Public"
+ok(call("update_scan", r1.get_id(), {"visibility": "public"}))
+assert Previews.room_page(r1["token"]).status == 404, "public alone never lists a room"
+ok(call("update_scan", r1.get_id(), {"share": {"search": True}}))
+assert Previews.room_page(r1["token"]).status == 200 and "/rooms/" + r1["token"] in Previews.sitemap_xml("https://x")
+ok(call("update_scan", r1.get_id(), {"visibility": "private"}))
+assert "Secret loft" not in page(r1["token"]) and Previews.room_page(r1["token"]).status == 404
+ok(call("delete_scan", r2.get_id()))
+assert not T.compares.search() and len(call("get_home", hid)["home"]["rooms"]) == 1, "a deleted room leaves its home and pairs"
+
+PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "get_shared", "list_explore", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm",
+          "get_plan", "get_example", "get_shared_home", "get_home_room", "get_shared_compare"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue
