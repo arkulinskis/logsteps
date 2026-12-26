@@ -105,7 +105,7 @@
       x.strokeStyle = INK; x.beginPath(); x.moveTo(X0, y - 20); x.lineTo(X0 + maxW, y - 20); x.stroke(); y += 24;
       x.fillStyle = INK; x.font = font(600, 28, 'sans'); x.fillText('Floor in all', X0, y); x.font = font(600, 32, 'mono'); x.textAlign = 'right'; x.fillText(LS.fmtArea(total), X0 + maxW, y); x.textAlign = 'left'; y += 40;
       x.fillStyle = MUTED; x.font = font(500, 20, 'sans');
-      wrap(x, 'Estimates, not a survey. The rooms were placed by hand. Walls between them are not included.', maxW).forEach(function (l) { x.fillText(l, X0, y); y += 27; });
+      wrap(x, (home.example ? 'An example, made on a computer. ' : '') + 'Estimates, not a survey. The rooms were placed by hand. Walls between them are not included.', maxW).forEach(function (l) { x.fillText(l, X0, y); y += 27; });
       qrBlock(x, got[2], link, X0, maxW, 'See it in 3D');
       x.fillStyle = MUTED; x.font = font(500, 20, 'sans'); x.textAlign = 'left'; x.fillText('Made with Logsteps · logsteps.com', X0, H - M - 24);
       el.innerHTML = ''; el.appendChild(c);
@@ -146,7 +146,7 @@
       /* from the bottom up: what has to be there, then the list and the notes share the rest */
       var end = H - M - 24 - (link ? 330 : 40);
       x.font = font(500, 20, 'sans');
-      var small = wrap(x, (p.score < 0.7 ? 'Only ' + Math.round(p.score * 100) + '% of the second scan lies on the first, so read this with care. ' : '') + 'This helps two people talk about a room. It isn\'t proof. Sizes are estimates from ordinary video. Differences under ' + LS.fmtLen(p.tol) + ' are left out, and small damage such as a scratch doesn\'t show.', maxW);
+      var small = wrap(x, (pair.example ? 'An example, made on a computer. ' : '') + (p.score < 0.7 ? 'Only ' + Math.round(p.score * 100) + '% of the second scan lies on the first, so read this with care. ' : '') + 'This helps two people talk about a room. It isn\'t proof. Sizes are estimates from ordinary video. Differences under ' + LS.fmtLen(p.tol) + ' are left out, and small damage such as a scratch doesn\'t show.', maxW);
       end -= small.length * 27; x.fillStyle = MUTED; small.forEach(function (l, i) { x.fillText(l, X0, end + 24 + i * 27); }); end -= 30;
       x.font = font(500, 23, 'sans');
       var notes = pair.notes ? wrap(x, pair.notes, maxW) : [], keep = notes.length ? Math.min(notes.length, 7) * 31 + 72 : 0;

@@ -1287,7 +1287,7 @@ pre.ad-code { margin: 8px 0 12px; }
   .pc-move { border: 0; padding: 0; }
   .hr-row { flex-wrap: wrap; padding-bottom: 8px; } .hr-pick { flex: 1 1 100%; }
 }
-@media print { .pc-sheet { padding: 0; } .pc-wrap.ui-wrap { padding: 0 !important; margin: 0 !important; max-width: none !important; } }
+@media print { .ui-shell { background: none !important; } .pc-sheet { padding: 0; } .pc-wrap.ui-wrap { padding: 0 !important; margin: 0 !important; max-width: none !important; } }
 /* landing: walk into a room at once, then open sections */
 .lp-room { position: relative; margin: 34px auto 0; max-width: 1080px; }
 .lp-view { height: min(62vh, 560px); min-height: 380px; }

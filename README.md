@@ -53,8 +53,10 @@ measurements and furniture boxes, notes, and a sign-up nudge. Every shared room 
   **Save version** (uploads the edited points + surface; pins and the walk path move with the room).
 - **Homes** (`#place/<id>`, visitors `#h/<token>`, example `#h/example`): several rooms as small 3D models on one table;
   drag, snap and turn them, choose which ones visitors see, one link that can be switched off or replaced, printable sheet.
+  Visitors step from room to room.
 - **Before and after** (`#compare/<id>`, visitors `#c/<token>`, example `#c/example`): two scans lined up automatically under
-  one camera; slider, side by side, numbered list of what is new or gone. A help in a conversation, never proof.
+  one camera; slider, side by side, numbered list of what is new or gone (the owner
+  can name each change or leave it out), a printable sheet with the three pictures. A help in a conversation, never proof.
 - **Link previews:** Copy link gives `/room/<token>`; the room's picture shows in messages only if the owner ticked it.
   Search engines list a public room (`/rooms/<token>`, sitemap) only if ticked. Footage is left out of shared rooms unless ticked.
 - **Lifetime access** ($29 once, off until the App Secret `stripe_secret_key` is set): more homes and before-and-afters, own name and

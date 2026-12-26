@@ -76,6 +76,9 @@ tools/           check.py, assets.py, make_demo_scans.py, make_icons.py, build_i
 Minis.py (`scan_versions.mini`: about 9,000 points, "LSM1" format, built on first request), Previews.py (`/room/`, `/rooms/`, sitemap),
 lifetime_config.py. Client Pages/Place, Pages/Compare, Components/RoomTable (ls-mini.js) and CompareView (ls-compare.js), groups.py.
 File tickets carry a scope checked live in Files.py: "o" owner, "s" share link, "h-<token>" home, "c-<token>" before and after.
+Names of changes: `compares.names` [{kind, c, name, out}], matched by place (0.5 m) because the numbers move with the limit;
+`swap` clears them. Sheets are canvases in ls-plan.js (`homeSheet`, `compareSheet`). `Viewer._pace` lowers the pixel ratio while a
+slow phone moves; the loop only draws when `V.needs` is set, so set it after changing anything in the scene.
 What a link shows: `scans.extras["share"]` {footage, preview, search}. Names for strangers: `common.public_name`, never the email.
 Honest words: sizes are estimates, a before and after isn't proof, examples say they were made on a computer, no promise about how
 long a scan waits while the scan computer is off.
