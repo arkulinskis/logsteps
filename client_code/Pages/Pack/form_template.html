@@ -1,0 +1,78 @@
+<anvil-form layout="Logsteps.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap pc-wrap">
+      <div class="ui-empty" anvil:name="missing">
+        <i class="ic ic-lock"></i>
+        <h2>This package can't be opened</h2>
+        <anvil-component type="Label" name="missing_text"></anvil-component>
+        <a class="ui-btn primary" href="#explore"><i class="ic ic-globe"></i>Explore public rooms</a>
+      </div>
+      <div anvil:name="page_part">
+        <div class="pc-head">
+          <div class="pc-names">
+            <a class="ui-btn ghost sm" href="#home" anvil:name="back_link"><i class="ic ic-back"></i>Back to the room</a>
+            <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+            <anvil-component type="TextBox" name="title_box" prop:role='["pc-title-box"]'></anvil-component>
+            <anvil-component type="Label" name="sizes" prop:role='["pk-sizes"]'></anvil-component>
+            <anvil-component type="Label" name="sub" prop:role='["fine-print"]'></anvil-component>
+          </div>
+        </div>
+        <anvil-component type="Logsteps.Components.AgentCard" name="agent"></anvil-component>
+        <anvil-component type="Label" name="notes_text" prop:role='["sh-notes", "pk-notes"]'></anvil-component>
+
+        <section class="pk-start" anvil:name="start_part">
+          <h2 class="pc-h2">Everything for the advert, from the scan you already have</h2>
+          <p>Logsteps looks for good places to stand in your room and takes five pictures there. You look at each one, blur what is private, and get one link and one download: pictures, a floor plan with sizes, and the 3D room.</p>
+          <anvil-component type="Button" name="make_button" prop:text="Make the package" prop:role='["btn", "btn-primary", "btn-lg", "ic-camera"]'></anvil-component>
+          <anvil-component type="Label" name="start_note" prop:role='["fine-print"]'></anvil-component>
+        </section>
+
+        <anvil-component type="Label" name="busy" prop:role='["pk-busy"]' prop:visible="false"></anvil-component>
+        <section anvil:name="pics_part">
+          <p class="muted small" anvil:name="pics_note">Look at every picture before you share: they are taken from the 3D model, so you may see gaps, and we don't find every private thing.</p>
+          <anvil-component type="RepeatingPanel" name="pictures" prop:item_template="Logsteps.Items.PackPic" prop:role='["pk-grid"]'></anvil-component>
+          <div class="ui-row pk-add" anvil:name="add_row">
+            <anvil-component type="Button" name="add_button" prop:text="Add the view below as a picture" prop:role='["btn", "ic-camera"]'></anvil-component>
+            <anvil-component type="Button" name="redo_button" prop:text="Take five new pictures" prop:role='["btn", "ic-refresh"]'></anvil-component>
+          </div>
+        </section>
+
+        <section class="pk-sec">
+          <h2 class="pc-h2">Walk through it</h2>
+          <anvil-component type="Logsteps.Components.Viewer" name="viewer" prop:view_role="sh-view"></anvil-component>
+        </section>
+
+        <section class="pk-sec" anvil:name="plan_part">
+          <h2 class="pc-h2">Floor plan</h2>
+          <div class="pl-sheet" anvil:dom-node="plan"></div>
+          <anvil-component type="Label" name="small" prop:role='["fine-print"]'></anvil-component>
+          <anvil-component type="Button" name="zip_button" prop:text="Download everything" prop:tooltip="Pictures, floor plan and a text file in one .zip" prop:role='["btn", "btn-primary", "ic-download"]'></anvil-component>
+        </section>
+
+        <div class="pc-cols" anvil:name="owner_part">
+          <section>
+            <h2 class="pc-h2">One link for all of it</h2>
+            <anvil-component type="Label" name="share_text" prop:role='["fine-print"]'></anvil-component>
+            <div class="ui-row pc-share">
+              <anvil-component type="Button" name="share_button" prop:role='["btn", "btn-primary"]'></anvil-component>
+              <anvil-component type="Button" name="copy_button" prop:text="Copy link" prop:role='["btn", "ic-copy"]'></anvil-component>
+              <a class="ui-btn" anvil:name="see_link" href="#home"><i class="ic ic-eye"></i>See it as others do</a>
+              <anvil-component type="Button" name="newlink_button" prop:text="New link" prop:tooltip="The old link stops working" prop:role='["btn", "btn-ghost", "ic-refresh"]'></anvil-component>
+            </div>
+            <p class="small muted" anvil:name="card_note">Want your photo, number and a link to the advert on it? Tick “Show my card” under <a anvil:name="card_link" href="#home">Share on the room page</a>.</p>
+          </section>
+          <section>
+            <h2 class="pc-h2">Your words</h2>
+            <label class="ui-field"><span>Shown at the top, and in the text file</span>
+              <anvil-component type="TextArea" name="notes_box" prop:placeholder="Which floor, from when, what's included"></anvil-component>
+            </label>
+            <anvil-component type="Button" name="delete_button" prop:text="Delete this package" prop:role='["btn", "btn-ghost", "btn-danger", "ic-trash"]'></anvil-component>
+          </section>
+        </div>
+        <div class="pk-visitor" anvil:name="visitor_part">
+          <a class="ui-btn" anvil:name="signup_link" href="#auth/signup">Make one of your own room, free</a>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

@@ -16,18 +16,21 @@
         <anvil-component type="Button" name="save_button" prop:text="Save" prop:role='["btn", "btn-primary"]'></anvil-component>
       </section>
       <section class="pf-sec">
-        <h2 class="pc-h2">Your heading on printed sheets</h2>
-        <p class="muted small">Floor plans and home sheets can carry your own name and logo at the top.</p>
+        <h2 class="pc-h2">Your card, for rooms you share</h2>
+        <p class="muted small">For agents and landlords: people who open a room see your photo, name and number, but only on rooms where you tick “Show my card”.</p>
         <anvil-component type="Label" name="brand_locked" prop:role='["fine-print"]'></anvil-component>
         <div class="pf-brand">
           <label class="ui-field"><span>Name</span><anvil-component type="TextBox" name="brand_name" prop:placeholder="e.g. Rivera Interiors"></anvil-component></label>
-          <label class="ui-field"><span>Second line <em>(optional)</em></span><anvil-component type="TextBox" name="brand_line" prop:placeholder="Phone, address or website"></anvil-component></label>
+          <label class="ui-field"><span>Second line <em>(optional)</em></span><anvil-component type="TextBox" name="brand_line" prop:placeholder="Office, address or website"></anvil-component></label>
+          <label class="ui-field"><span>Phone number people may call <em>(optional)</em></span><anvil-component type="TextBox" name="brand_phone" prop:placeholder="+1 514 555 0100"></anvil-component></label>
+          <label class="ui-field"><span>Your photo <em>(optional)</em></span><input type="file" accept="image/png,image/jpeg" anvil:dom-node="photo_file"></label>
+          <img class="pf-logo" alt="Your photo" anvil:dom-node="photo_pic">
           <label class="ui-field"><span>Logo, PNG or JPEG <em>(optional)</em></span><input type="file" accept="image/png,image/jpeg" anvil:dom-node="logo_file"></label>
           <img class="pf-logo" alt="Your logo" anvil:dom-node="logo_pic">
         </div>
         <div class="ui-row pf-btns">
-          <anvil-component type="Button" name="brand_save" prop:text="Save heading" prop:role='["btn", "btn-primary"]'></anvil-component>
-          <anvil-component type="Button" name="brand_remove" prop:text="Remove heading" prop:role='["btn", "btn-ghost"]'></anvil-component>
+          <anvil-component type="Button" name="brand_save" prop:text="Save my card" prop:role='["btn", "btn-primary"]'></anvil-component>
+          <anvil-component type="Button" name="brand_remove" prop:text="Remove my card" prop:role='["btn", "btn-ghost"]'></anvil-component>
         </div>
       </section>
       <section class="pf-sec pf-two">

@@ -374,8 +374,20 @@
       x.beginPath(); x.moveTo(a[0], a[1] - 18); x.lineTo(a[0], M + 96); x.moveTo(b[0], a[1] - 18); x.lineTo(b[0], M + 96);
       x.moveTo(a[0] - 18, a[1]); x.lineTo(M + 96, a[1]); x.moveTo(a[0] - 18, b[1]); x.lineTo(M + 96, b[1]); x.stroke();
       x.setLineDash([]);
-      dim(x, a[0], M + 106, b[0], M + 106, LS.fmtLen(B.w * k), INK);
-      dim(x, M + 106, a[1], M + 106, b[1], LS.fmtLen(B.d * k), INK);
+      var about = opts.listing ? 'about ' : '';
+      dim(x, a[0], M + 106, b[0], M + 106, about + LS.fmtLen(B.w * k), INK);
+      dim(x, M + 106, a[1], M + 106, b[1], about + LS.fmtLen(B.d * k), INK);
+
+      /* doorways marked in the room: a gap in the wall with a post on both sides (a package has none) */
+      (scan.doors || []).forEach(function (d) {
+        if (!d.a || !d.b) return;
+        var e = UV(d.a[0], d.a[2]), f = UV(d.b[0], d.b[2]), p = P(e[0], e[1]), q = P(f[0], f[1]), sz = LS.doorWidth(d, k, scan.scale_source);
+        x.save(); x.strokeStyle = PAPER; x.lineWidth = Math.max(14, 0.2 / k * sc); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.stroke();
+        x.fillStyle = SAGE; [p, q].forEach(function (o) { x.fillRect(o[0] - 7, o[1] - 7, 14, 14); });
+        x.font = font(600, 22, 'sans'); x.textAlign = 'center'; x.textBaseline = 'middle';
+        var t = (d.label || 'Doorway') + ' · ' + LS.fmtLen(sz[0]), up = (p[1] + q[1]) / 2 < (oy + ph / 2) ? 34 : -34, tw = x.measureText(t).width, cx = (p[0] + q[0]) / 2, cy = (p[1] + q[1]) / 2 + up;
+        x.fillStyle = PAPER; x.fillRect(cx - tw / 2 - 6, cy - 16, tw + 12, 32); x.fillStyle = SAGE; x.fillText(t, cx, cy + 1); x.restore();
+      });
 
       /* furniture boxes (dashed) */
       (scan.fits || []).forEach(function (f) {
@@ -399,7 +411,7 @@
       (scan.measures || []).forEach(function (m) {
         var p1 = UV(m.a[0], m.a[2]), p2 = UV(m.b[0], m.b[2]), q1 = P(p1[0], p1[1]), q2 = P(p2[0], p2[1]);
         var len = Math.hypot(m.a[0] - m.b[0], m.a[1] - m.b[1], m.a[2] - m.b[2]) * k;
-        var text = (m.label ? m.label + ' · ' : '') + LS.fmtLen(len);
+        var text = (m.label ? m.label + ' · ' : '') + LS.fmtPm(len, scan.scale_source);
         if (Math.hypot(q2[0] - q1[0], q2[1] - q1[1]) < 30) {   /* a mostly vertical line (a height): a marker with its label */
           x.save(); x.fillStyle = BRAND; x.beginPath(); x.arc(q1[0], q1[1], 9, 0, Math.PI * 2); x.fill();
           x.font = font(600, 26, 'mono'); x.textBaseline = 'middle'; x.fillText(text + ' (height)', q1[0] + 16, q1[1]); x.restore();
@@ -438,7 +450,7 @@
       if (scan.author) { x.fillText('Scanned by ' + scan.author, X0, y); y += 30; }
       y += 26;
       /* key numbers */
-      var rows = [['Floor area', LS.fmtArea(B.area * k * k)], ['Width × depth', LS.fmtLen(B.w * k) + ' × ' + LS.fmtLen(B.d * k)]];
+      var rows = [[opts.listing ? 'Floor, about' : 'Floor area', LS.fmtArea(B.area * k * k)], [opts.listing ? 'Size, about' : 'Width × depth', LS.fmtLen(B.w * k) + ' × ' + LS.fmtLen(B.d * k)]];
       if (scan.size && scan.size[2]) rows.push(['Ceiling', LS.fmtLen(scan.size[2])]);
       rows.forEach(function (r) {
         x.fillStyle = MUTED; x.font = font(500, 24, 'sans'); x.fillText(r[0], X0, y);
@@ -466,7 +478,7 @@
         : src === 'demo' ? 'Example room made on a computer.'
         : 'Scale estimated from the phone height (1.40 m assumed). Check key sizes with a tape.';
       x.fillStyle = MUTED; x.font = font(500, 22, 'sans');
-      wrap(x, note + ' Walls cut at ' + LS.fmtLen(st.cut) + ' to ' + LS.fmtLen(st.cut + 0.9) + (src === 'demo' ? '.' : src === 'import' ? '. Not a survey.' : '. Estimates from phone video, not a survey.'), maxW).forEach(function (line) { x.fillText(line, X0, y); y += 30; });
+      wrap(x, note + ' Walls cut at ' + LS.fmtLen(st.cut) + ' to ' + LS.fmtLen(st.cut + 0.9) + (src === 'demo' ? '.' : src === 'import' ? '. Not a survey.' : '. Estimates from phone video, not a survey.') + (opts.listing ? ' Not an official floor area and not meant for a contract.' : ''), maxW).forEach(function (line) { x.fillText(line, X0, y); y += 30; });
       y += 18;
       /* pin legend */
       var pins = scan.annotations || [], qrTop = H - M - 300;

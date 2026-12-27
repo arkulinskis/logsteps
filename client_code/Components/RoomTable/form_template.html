@@ -18,11 +18,13 @@ events:
     description: "Rooms were moved or turned: place = {id: {x, z, a}} (metres, degrees)"
     parameters:
       - name: place
+  - name: loaded
+    description: A room's small copy has arrived (its marked doorways are known from then on)
 toolbox_item:
   title: Table of small rooms
   group: Logsteps
 help_text: |
   Rooms as small 3D models (theme/assets/ls-mini.js, LS.roomTable): each loads its mini file, never the full scan.
-  Call set_rooms(list of room cards); handle() gives the engine for select, step, turn, nudge, view, spin, zoom, picture.
+  Call set_rooms(list of room cards); handle() gives the engine for select, step, turn, nudge, join, joined, view, spin, zoom, picture.
 ---
 <div class="lt-box"><div anvil:dom-node="stage" class="lt-stage" role="img" aria-label="Your rooms as small 3D models. The same rooms are in the list on this page."></div></div>

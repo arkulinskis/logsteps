@@ -1,0 +1,31 @@
+<anvil-form layout="Logsteps.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap sl-wrap tg-wrap">
+      <div class="ui-empty" anvil:name="missing">
+        <i class="ic ic-lock"></i>
+        <anvil-component type="Label" name="missing_text" prop:role='["empty-h"]'></anvil-component>
+        <a class="ui-btn primary" href="#home">Your rooms</a>
+      </div>
+      <div class="sl-page" anvil:name="page_part">
+        <a class="ui-btn ghost sm pl-noprint" anvil:name="back_link" href="#home"><i class="ic ic-back"></i><span anvil:dom-node="back_text">Your rooms</span></a>
+        <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+        <p class="muted pl-noprint">A list for you and your insurer: what you own, what it cost, the receipt. Only you can see it. It is never part of a room, home or package you share.</p>
+        <div class="tg-room pl-noprint" anvil:name="room_part">
+          <anvil-component type="Logsteps.Components.Viewer" name="viewer" prop:view_role="tg-view"></anvil-component>
+        </div>
+        <div class="sl-tools pl-noprint">
+          <anvil-component type="Button" name="add_button" prop:text="Add a thing" prop:role='["btn", "btn-primary", "ic-plus"]'></anvil-component>
+          <span class="tg-out" anvil:name="out_part">
+            <anvil-component type="Button" name="print_button" prop:text="Print / Save as PDF" prop:role='["btn", "ic-print"]'></anvil-component>
+            <anvil-component type="Button" name="csv_button" prop:text="Spreadsheet (.csv)" prop:role='["btn", "ic-download"]'></anvil-component>
+          </span>
+          <a anvil:name="all_link" href="#things">All rooms</a>
+        </div>
+        <anvil-component type="Label" name="total" prop:role='["tg-total"]'></anvil-component>
+        <anvil-component type="RepeatingPanel" name="list" prop:item_template="Logsteps.Items.ThingRow" prop:role='["tg-list"]'></anvil-component>
+        <div class="ui-empty" anvil:name="empty"><i class="ic ic-inbox"></i><h2>Nothing on the list yet</h2><p>Start with what would be hardest to replace: the bike, the laptop, the good chair.</p></div>
+        <p class="small muted sl-note">Values are what you typed. Ask your insurer which proof they want; many like receipts and dated photos. <span anvil:dom-node="printed"></span></p>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

@@ -8,7 +8,7 @@
      opts.mode "home":  the rooms at their places in a home (Pages/Place). opts.edit: drag to move, walls snap together.
                         hooks.select(id), hooks.moved(json {id: {x, z, a}})
      handle: select(id), step(-1 | 1), turn(deg), nudge(dx, dz), view("top" | "corner"), spin(deg), zoom(factor),
-             setRooms(json), picture(w, h) (a data URL from above, for the printed sheet), dispose()
+             join(room a, door a, room b, door b), joined() (json pairs of titles), setRooms(json), picture(w, h) (a data URL from above, for the printed sheet), dispose()
    Built on ND.stage (nd-stage.js): drawing stops off screen; without WebGL the page's own list stays as it is. */
 (function () {
   'use strict';
@@ -95,10 +95,54 @@
           var fl = new T.Mesh(new T.PlaneGeometry(hx * 2, hz * 2), new T.MeshBasicMaterial({ color: new T.Color(fc[0] / fn, fc[1] / fn, fc[2] / fn) }));
           fl.rotation.x = -Math.PI / 2; fl.position.y = 0.074; g.add(fl);
         }
-        it.pts.position.y = 0.075; it.pts.frustumCulled = false; g.add(it.pts); h.redraw();
+        it.pts.position.y = 0.075; it.pts.frustumCulled = false; g.add(it.pts);
+        it.mid = { x: cx, z: cz, k: k, hx: hx, hz: hz }; doorsOf(it); h.redraw(); if (hooks.loaded) hooks.loaded();
       }).catch(function (e) { console.warn('small room:', e.message); });
       return it;
     }
+    /* ---- doorways marked in the scans (Dialogs/WayIn): a bar on the floor; two of them can be put against each other */
+    function doorsOf(it) {
+      (it.doors || []).forEach(function (d) { if (d.bar) { it.g.remove(d.bar); d.bar.geometry.dispose(); d.bar.material.dispose(); } });
+      var m = it.mid; it.doors = [];
+      if (!m) return;
+      (it.r.doors || []).forEach(function (d) {
+        if (d.kind !== 'door' || !d.a || !d.b) return;
+        var a = [(d.a[0] - m.x) * m.k, (d.a[2] - m.z) * m.k], b = [(d.b[0] - m.x) * m.k, (d.b[2] - m.z) * m.k], c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        var w = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / w, (b[0] - a[0]) / w];
+        if (n[0] * c[0] + n[1] * c[1] < 0) n = [-n[0], -n[1]];   /* out of the room */
+        var bar = new T.Mesh(new T.BoxGeometry(w, 0.05, 0.12), new T.MeshBasicMaterial({ color: 0x4f7f6a }));
+        bar.position.set(c[0], 0.11, c[1]); bar.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); it.g.add(bar);
+        it.doors.push({ id: d.id, c: c, n: n, w: w, bar: bar });
+      });
+    }
+    function world(it, v, dir) {
+      var a = (it.r.a || 0) * Math.PI / 180, x = v[0] * Math.cos(a) + v[1] * Math.sin(a), z = -v[0] * Math.sin(a) + v[1] * Math.cos(a);
+      return dir ? [x, z] : [x + it.r.x, z + it.r.z];
+    }
+    h.join = function (ra, da, rb, db) {
+      function find(r, d) { var it = h.items.filter(function (i) { return i.r.id === r; })[0]; return it && it.doors ? [it, it.doors.filter(function (o) { return o.id === d; })[0]] : [null, null]; }
+      var A = find(ra, da), B = find(rb, db); if (!A[1] || !B[1]) return false;
+      var na = world(A[0], A[1].n, true), at = world(A[0], A[1].c);
+      /* turn b until its doorway looks the other way: a direction (x, z) turned by t becomes (x cos t + z sin t, -x sin t + z cos t) */
+      var deg = (Math.atan2(B[1].n[1], B[1].n[0]) - Math.atan2(-na[1], -na[0])) * 180 / Math.PI;
+      B[0].r.a = Math.round((((deg % 360) + 360) % 360) * 10) / 10;
+      B[0].r.x = 0; B[0].r.z = 0;
+      var c = world(B[0], B[1].c);
+      B[0].r.x = Math.round((at[0] + na[0] * 0.1 - c[0]) * 1000) / 1000; B[0].r.z = Math.round((at[1] + na[1] * 0.1 - c[1]) * 1000) / 1000;
+      choose(rb, true); frameHome(); tellMoved(B[0]); h.redraw();
+      return true;
+    };
+    h.pairs = function () {
+      var out = [];
+      h.items.forEach(function (a, i) { h.items.slice(i + 1).forEach(function (b) {
+        (a.doors || []).forEach(function (p) { (b.doors || []).forEach(function (q) {
+          var c = world(a, p.c), d = world(b, q.c), n = world(a, p.n, true), m = world(b, q.n, true);
+          if (Math.hypot(c[0] - d[0], c[1] - d[1]) < 0.35 && n[0] * m[0] + n[1] * m[1] < -0.85) out.push([a, b, [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2]]);
+        }); });
+      }); });
+      return out;
+    };
+    h.joined = function () { return JSON.stringify(h.pairs().map(function (p) { return [p[0].r.title || 'Room', p[1].r.title || 'Room']; })); };
     function drop(it) {
       ctx.scene.remove(it.g);
       it.g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
@@ -286,7 +330,7 @@
       h.items = rooms.map(function (r) {
         r.x = +r.x || 0; r.z = +r.z || 0; r.a = +r.a || 0;
         var it = old[r.id];
-        if (it) { delete old[r.id]; it.r = r; return it; }
+        if (it) { delete old[r.id]; it.r = r; doorsOf(it); return it; }
         it = make(r); tag(it); return it;
       });
       Object.keys(old).forEach(function (k) { drop(old[k]); });
@@ -332,6 +376,8 @@
         g.fillStyle = '#2a231e'; g.fillText(name, X(it.r.x), Y(it.r.z) - fs * 0.55);
         g.font = '500 ' + fs * 0.86 + 'px "JetBrains Mono", monospace'; g.fillStyle = '#a3431f'; g.fillText(dim, X(it.r.x), Y(it.r.z) + fs * 0.65);
       });
+      /* joined doorways: a gap in the wall with a dot */
+      h.pairs().forEach(function (p) { g.fillStyle = '#4f7f6a'; g.beginPath(); g.arc(X(p[2][0]), Y(p[2][1]), Math.max(9, 0.12 * ppm), 0, 7); g.fill(); });
       var m = LS.units === 'ft' ? 0.3048 * 5 : 1; g.strokeStyle = '#2a231e'; g.lineWidth = 4; g.beginPath(); g.moveTo(40, hh - 64); g.lineTo(40, hh - 48); g.lineTo(40 + m * ppm, hh - 48); g.lineTo(40 + m * ppm, hh - 64); g.stroke();
       g.textAlign = 'left'; g.fillStyle = '#2a231e'; g.font = '500 24px "JetBrains Mono", monospace'; g.fillText(LS.units === 'ft' ? '5 ft' : '1 m', 40, hh - 22);
       keep.forEach(function (k) { k[0].px.value = k[1]; });

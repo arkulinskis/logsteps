@@ -1,0 +1,30 @@
+<div class="ui wi-dlg">
+  <anvil-component type="Label" name="heading" prop:role='["dlg-title"]'></anvil-component>
+  <anvil-component type="Label" name="what" prop:role='["muted-text"]'></anvil-component>
+  <anvil-component type="Label" name="verdict" prop:role='["wi-verdict"]'></anvil-component>
+  <anvil-component type="RepeatingPanel" name="rows" prop:item_template="Logsteps.Items.DoorRow" prop:role='["wi-rows"]'></anvil-component>
+  <div class="ui-stack wi-form" anvil:name="form_part">
+    <div class="ui-seg" role="group" aria-label="What is it">
+      <anvil-component type="Button" name="k_door" prop:text="Doorway" prop:role='["seg", "on"]'></anvil-component>
+      <anvil-component type="Button" name="k_hall" prop:text="Hallway" prop:role='["seg"]'></anvil-component>
+      <anvil-component type="Button" name="k_turn" prop:text="Hallway corner" prop:role='["seg"]'></anvil-component>
+    </div>
+    <label class="ui-field"><span>Name</span><anvil-component type="TextBox" name="label_box" prop:placeholder="e.g. Front door"></anvil-component></label>
+    <div class="wi-sizes">
+      <label class="ui-field"><anvil-component type="Label" name="w_lbl" prop:role='["fb-lbl"]'></anvil-component><anvil-component type="TextBox" name="w_box"></anvil-component></label>
+      <label class="ui-field" anvil:name="w2_part"><anvil-component type="Label" name="w2_lbl" prop:role='["fb-lbl"]'></anvil-component><anvil-component type="TextBox" name="w2_box"></anvil-component></label>
+      <label class="ui-field"><anvil-component type="Label" name="h_lbl" prop:role='["fb-lbl"]'></anvil-component><anvil-component type="TextBox" name="h_box"></anvil-component></label>
+    </div>
+    <anvil-component type="Label" name="marked_text" prop:role='["fine-print"]'></anvil-component>
+    <anvil-component type="Label" name="message" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+    <div class="ui-row">
+      <anvil-component type="Button" name="save_button" prop:text="Add it" prop:role='["btn", "btn-primary", "ic-check"]'></anvil-component>
+      <anvil-component type="Button" name="mark_button" prop:text="Mark it in the room instead" prop:role='["btn", "ic-door"]'></anvil-component>
+    </div>
+  </div>
+  <p class="small muted">Measure the narrowest free opening, with the door open. We don't count handles, legs you can take off, stairs or how heavy it is.</p>
+  <div class="ui-row end">
+    <anvil-component type="Button" name="add_button" prop:text="Add a doorway or hallway" prop:role='["btn", "ic-plus"]'></anvil-component>
+    <anvil-component type="Button" name="close_button" prop:text="Close" prop:role='["btn", "btn-ghost"]'></anvil-component>
+  </div>
+</div>

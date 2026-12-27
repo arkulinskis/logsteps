@@ -120,17 +120,34 @@ def dim_unit(word):
 
 
 def measure_rows(scan, can_edit):
-    """Items/MeasureRow items for the Measurements card: saved measurements, then kept furniture boxes."""
-    k = float(scan.get("scale_k") or 1)
+    """Items/MeasureRow items for the Measurements card: saved measurements (each with how far it may be off), kept furniture
+    boxes, then the doorways of the way in."""
+    k, src = float(scan.get("scale_k") or 1), scan.get("scale_source") or "estimated"
     rows = []
     for i, m in enumerate(scan.get("measures") or []):
         a, b = m.get("a") or [0, 0, 0], m.get("b") or [0, 0, 0]
         raw = ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5
-        rows.append({"kind": "measure", "i": i, "label": m.get("label") or "", "text": fmt_len(raw * k), "can_edit": can_edit})
+        rows.append({"kind": "measure", "id": m.get("id"), "i": i, "label": m.get("label") or "", "text": str(LS.fmtPm(raw * k, src)),
+                     "can_edit": can_edit, "raw": raw * k})
     for i, f in enumerate(scan.get("fits") or []):
-        rows.append({"kind": "fit", "i": i, "label": f.get("label") or "Box", "text": fmt_box(f.get("w"), f.get("d"), f.get("h")),
-                     "can_edit": can_edit})
+        rows.append({"kind": "fit", "id": f.get("id"), "i": i, "label": f.get("label") or "Box",
+                     "text": fmt_box(f.get("w"), f.get("d"), f.get("h")), "can_edit": can_edit})
+    for i, d in enumerate(scan.get("doors") or []):
+        rows.append({"kind": "door", "id": d.get("id"), "i": i, "label": d.get("label") or DOOR_NAMES.get(d.get("kind") or "", "Doorway"),
+                     "text": door_size(d, k, src), "can_edit": can_edit})
     return rows
+
+
+DOOR_NAMES = {"door": "Doorway", "hall": "Hallway", "turn": "Hallway corner"}
+
+
+def door_size(d, k, src):
+    """'82 cm wide, 2.03 m high' as typed from a tape measure, '81 cm ± 9 cm wide' when it was marked in the scan."""
+    w = LS.doorWidth(js_value(d), k, src)
+    text = fmt_len(w[0]) + ("" if d.get("w") else " " + str(LS.fmtTol(w[1])))
+    if d.get("w2"):
+        text += " into " + fmt_len(d["w2"])
+    return text + " wide" + (", %s high" % fmt_len(d["h"]) if d.get("h") else "")
 
 
 # ---------------------------------------------------------------- server calls for the engines (UI.api)
@@ -191,14 +208,49 @@ def call_or_offer(fn, *args):
     as a toast. Returns the reply, or None when it didn't work."""
     r = anvil.server.call(fn, *args)
     if isinstance(r, dict) and r.get("ok") is False:
-        if r.get("locked"):
-            from . import lifetime
-            state.toast(r.get("error") or "")
-            lifetime.offer()
-        else:
-            state.toast(r.get("error") or "That didn't work.", "error")
+        show_problem(r)
         return None
     return r
+
+
+def may_share(scan):
+    """Before the first time others can see a room: has the owner looked for faces, papers and screens? True = go on."""
+    if scan.get("checked") or scan.get("source") == "sample":
+        return True
+    answer = confirm("Others will be able to walk through this room. Look for faces, letters and screens first: you can blur them. "
+                     "We help you search, but we don't find everything.", title="Have you looked for private things?",
+                     buttons=[("Cancel", None), ("Share without looking", True), ("Look now", False)], role="app-dialog")
+    if answer is False:
+        router.go("privacy", scan["id"])
+    return bool(answer)
+
+
+def show_problem(r):
+    """The server said no: the reason, and the offer when it is part of lifetime access."""
+    if r.get("locked"):
+        from . import lifetime
+        state.toast(r.get("error") or "")
+        lifetime.offer()
+    else:
+        state.toast(r.get("error") or "That didn't work.", "error")
+
+
+def csv_text(rows):
+    """Rows of values -> CSV text for a spreadsheet. A cell somebody typed that starts like a formula gets a ' in front, so
+    opening the file can't run it."""
+    out = []
+    for row in rows:
+        cells = []
+        for v in row:
+            if isinstance(v, (int, float)):
+                cells.append(str(v))
+                continue
+            text = str(v if v is not None else "")
+            if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+                text = "'" + text
+            cells.append('"' + text.replace('"', '""') + '"')
+        out.append(",".join(cells))
+    return "\r\n".join(out) + "\r\n"
 
 
 def copy_link(url):
@@ -210,6 +262,11 @@ def copy_link(url):
 
 def page_url(hash_text):
     return str(window.location.origin) + str(window.location.pathname) + hash_text
+
+
+def busy_frame():
+    """Let the page draw before a long piece of work (a picture, a sheet)."""
+    LS.nextFrame()
 
 
 def size_line(scan):

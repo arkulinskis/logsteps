@@ -28,12 +28,15 @@ class RoomTable(RoomTableTemplate):
         if not self._shown or not self._rooms or self.h is not None or window.get("ND") is None:
             return
         hooks = ls.js_value({})
-        hooks["select"], hooks["moved"] = self._select, self._moved
+        hooks["select"], hooks["moved"], hooks["loaded"] = self._select, self._moved, self._loaded
         self.h = ls.LS.roomTable(self.dom_nodes["stage"], json.dumps(self._rooms),
                                  json.dumps({"mode": self.mode, "edit": bool(self.edit)}), hooks)
 
     def _select(self, room_id):
         self.raise_event("selected", id=str(room_id))
+
+    def _loaded(self):
+        self.raise_event("loaded")
 
     def _moved(self, place_json):
         self.raise_event("moved", place=json.loads(place_json or "{}"))
@@ -66,6 +69,14 @@ class RoomTable(RoomTableTemplate):
     def zoom(self, factor):
         if self.h is not None:
             self.h.zoom(factor)
+
+    def join(self, room_a, door_a, room_b, door_b):
+        """Put room b against room a so that these two doorways face each other. False if the small copies aren't loaded yet."""
+        return bool(self.h is not None and self.h.join(room_a, door_a, room_b, door_b))
+
+    def joined(self):
+        """[(title, title)] of the rooms whose doorways now meet."""
+        return json.loads(str(self.h.joined())) if self.h is not None else []
 
     def picture(self, w, h):
         return str(self.h.picture(w, h) or "") if self.h is not None else ""

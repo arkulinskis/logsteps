@@ -1,0 +1,30 @@
+<div class="ui tg-dlg">
+  <anvil-component type="Label" name="heading" prop:role='["dlg-title"]'></anvil-component>
+  <div class="ui-stack">
+    <label class="ui-field"><span>What is it?</span><anvil-component type="TextBox" name="name_box" prop:placeholder="e.g. Oak table"></anvil-component></label>
+    <div class="tg-two">
+      <label class="ui-field"><span>What it cost, or would cost</span><anvil-component type="TextBox" name="value_box"></anvil-component></label>
+      <label class="ui-field"><span>Currency</span><anvil-component type="DropDown" name="currency_box"></anvil-component></label>
+      <label class="ui-field"><span>Bought on</span><input type="date" anvil:dom-node="bought"></label>
+      <label class="ui-field"><span>Serial number</span><anvil-component type="TextBox" name="serial_box"></anvil-component></label>
+    </div>
+    <label class="ui-field"><span>Room</span><anvil-component type="DropDown" name="room_box"></anvil-component></label>
+    <div class="tg-two">
+      <div class="ui-field"><label><span>Photo</span><input type="file" accept="image/*" anvil:dom-node="photo_file"></label>
+        <img class="tg-preview" alt="The photo" anvil:dom-node="pic">
+        <anvil-component type="Button" name="photo_off" prop:text="Remove the photo" prop:role='["btn", "btn-ghost", "btn-sm"]'></anvil-component></div>
+      <div class="ui-field"><label><span>Receipt, photo or PDF</span><input type="file" accept="image/*,application/pdf" anvil:dom-node="receipt_file"></label>
+        <anvil-component type="Label" name="receipt_text" prop:role='["fine-print"]'></anvil-component>
+        <anvil-component type="Button" name="receipt_off" prop:text="Remove the receipt" prop:role='["btn", "btn-ghost", "btn-sm"]'></anvil-component></div>
+    </div>
+    <label class="ui-field"><span>Note <em>(optional)</em></span><anvil-component type="TextArea" name="note_box" prop:height="70"></anvil-component></label>
+    <anvil-component type="Label" name="message" prop:role='["msg-error"]' prop:visible="false"></anvil-component>
+    <div class="ui-row end">
+      <anvil-component type="Button" name="del_button" prop:text="Delete" prop:role='["btn", "btn-danger", "ic-trash"]'></anvil-component>
+      <span class="ui-spacer"></span>
+      <anvil-component type="Button" name="cancel_button" prop:text="Cancel" prop:role='["btn", "btn-ghost"]'></anvil-component>
+      <anvil-component type="Button" name="mark_button" prop:text="Save and mark it in the room" prop:role='["btn", "ic-pin"]'></anvil-component>
+      <anvil-component type="Button" name="save_button" prop:text="Save" prop:role='["btn", "btn-primary"]'></anvil-component>
+    </div>
+  </div>
+</div>

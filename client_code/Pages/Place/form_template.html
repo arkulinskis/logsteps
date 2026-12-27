@@ -15,6 +15,7 @@
         </div>
         <nav class="pc-roomlinks" aria-label="Rooms of this home"><anvil-component type="RepeatingPanel" name="room_links" prop:item_template="Logsteps.Items.RoomLink" prop:role='["contents"]'></anvil-component></nav>
         <anvil-component type="Logsteps.Components.Viewer" name="viewer" prop:view_role="sh-view"></anvil-component>
+        <anvil-component type="Logsteps.Components.AgentCard" name="agent"></anvil-component>
       </div>
 
       <div anvil:name="home_part">
@@ -54,6 +55,15 @@
               <div class="pc-add" anvil:name="add_part">
                 <anvil-component type="DropDown" name="add_box"></anvil-component>
                 <anvil-component type="Button" name="add_button" prop:text="Add this room" prop:role='["btn", "ic-plus"]'></anvil-component>
+              </div>
+              <div class="pc-doors" anvil:name="door_part">
+                <h3>Join rooms at a door</h3>
+                <anvil-component type="Label" name="door_text" prop:role='["fine-print"]'></anvil-component>
+                <div class="pc-join" anvil:name="join_row">
+                  <label class="ui-field"><span>This doorway</span><anvil-component type="DropDown" name="door_a"></anvil-component></label>
+                  <label class="ui-field"><span>is the same as</span><anvil-component type="DropDown" name="door_b"></anvil-component></label>
+                  <anvil-component type="Button" name="join_button" prop:text="Join them here" prop:role='["btn", "ic-door"]'></anvil-component>
+                </div>
               </div>
               <p class="small muted">Sizes come from ordinary phone video, so they are estimates. Check anything you'll buy or cut for with a tape measure.</p>
             </section>

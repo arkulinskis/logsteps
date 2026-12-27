@@ -97,29 +97,35 @@
 
   /* ------------------------------------------------------------------ the viewer: blurred spots, doorways, pictures */
   var V = LS.Viewer.prototype;
+  function smeared(p, n, colours, marks) {   /* a copy of the colours (3 a point), flat patches inside every mark */
+    var c = colours.slice();
+    marks.forEach(function (m) {
+      var r2 = m.r * m.r, s = m.r / 1.4, cells = {}, i, q;
+      for (i = 0; i < n; i++) {
+        var x = p[i * 3] - m.p[0], y = p[i * 3 + 1] - m.p[1], z = p[i * 3 + 2] - m.p[2];
+        if (x * x + y * y + z * z > r2) continue;
+        q = Math.trunc(x / s) + ',' + Math.trunc(y / s) + ',' + Math.trunc(z / s);
+        (cells[q] = cells[q] || []).push(i);
+      }
+      Object.keys(cells).forEach(function (q) {
+        var a = cells[q], t = [0, 0, 0];
+        a.forEach(function (i) { for (var k = 0; k < 3; k++) t[k] += c[i * 3 + k]; });
+        a.forEach(function (i) { for (var k = 0; k < 3; k++) c[i * 3 + k] = t[k] / a.length; });
+      });
+    });
+    return c;
+  }
+  LS.smearColours = function (geom, marks) {
+    var c = geom.attributes.color; if (!c || !marks.length) return;
+    c.array.set(smeared(geom.attributes.position.array, geom.attributes.position.count, c.array, marks)); c.needsUpdate = true;
+  };
   V.blur = function (marks) {
     var self = this;
     marks = marks || [];
     Object.keys(self.layers || {}).forEach(function (key) {
-      var g = self.layers[key].geom, u = g.userData, p = g.attributes.position.array, n = g.attributes.position.count;
-      u.raw = u.raw || u.photo;
-      if (!marks.length) { u.photo = u.raw; return; }
-      var c = u.raw.slice();
-      marks.forEach(function (m) {
-        var r2 = m.r * m.r, s = m.r / 1.4, cells = {}, i, q;
-        for (i = 0; i < n; i++) {
-          var x = p[i * 3] - m.p[0], y = p[i * 3 + 1] - m.p[1], z = p[i * 3 + 2] - m.p[2];
-          if (x * x + y * y + z * z > r2) continue;
-          q = Math.trunc(x / s) + ',' + Math.trunc(y / s) + ',' + Math.trunc(z / s);
-          (cells[q] = cells[q] || []).push(i);
-        }
-        Object.keys(cells).forEach(function (q) {
-          var a = cells[q], t = [0, 0, 0];
-          a.forEach(function (i) { for (var k = 0; k < 3; k++) t[k] += c[i * 3 + k]; });
-          a.forEach(function (i) { for (var k = 0; k < 3; k++) c[i * 3 + k] = t[k] / a.length; });
-        });
-      });
-      u.photo = c;
+      var g = self.layers[key].geom, u = g.userData;
+      u.raw = u.raw || u.photo; if (!u.raw) return;
+      u.photo = marks.length ? smeared(g.attributes.position.array, g.attributes.position.count, u.raw, marks) : u.raw;
     });
     self.setColor(self.state.color);
   };
@@ -235,6 +241,7 @@
     var size = dir.reduce(function (a, x) { return a + x.length; }, 0);
     return new Blob(parts.concat(dir, head(0x06054b50, 22, function (v) { v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, size, true); v.setUint32(16, at, true); })), { type: 'application/zip' });
   };
+  LS.nextFrame = function () { return new Promise(function (go) { requestAnimationFrame(function () { setTimeout(go, 0); }); setTimeout(go, 400); }); };
   LS.saveBlob = function (blob, name) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);

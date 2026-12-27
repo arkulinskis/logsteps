@@ -1,0 +1,14 @@
+<figure class="pk-pic">
+  <img alt="" anvil:dom-node="pic">
+  <figcaption anvil:dom-node="words"></figcaption>
+  <div class="pk-tools" anvil:name="tools">
+    <anvil-component type="TextBox" name="caption_box" prop:placeholder="Caption, if you like"></anvil-component>
+    <p class="pk-stale" anvil:name="stale">Taken before the room or its blurred spots changed. Take it again.</p>
+    <div class="ui-row">
+      <anvil-component type="Button" name="ok_button" prop:text="Looks fine" prop:role='["btn", "btn-sm", "btn-primary", "ic-check"]'></anvil-component>
+      <anvil-component type="Button" name="blur_button" prop:text="Blur" prop:tooltip="Blur something in this picture" prop:role='["btn", "btn-sm", "ic-blur"]'></anvil-component>
+      <anvil-component type="Button" name="again_button" prop:text="Retake" prop:tooltip="Take it again from the view you have now" prop:role='["btn", "btn-sm", "ic-camera"]'></anvil-component>
+      <anvil-component type="Button" name="drop_button" prop:text="Remove" prop:role='["btn", "btn-sm", "btn-ghost", "btn-icon", "ic-trash"]'></anvil-component>
+    </div>
+  </div>
+</figure>

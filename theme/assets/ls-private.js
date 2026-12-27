@@ -111,6 +111,14 @@
   };
   P.rest = function () { if (this.gone) return; this.camera.fov = 55; this.camera.updateProjectionMatrix(); this.setMode('orbit'); };
 
+  /* stand in front of a spot and look at it */
+  LS.lookAtSpot = function (h, json) {
+    var v = h && h.v, m = JSON.parse(json); if (!v) return;
+    var c = v.box.getCenter(new THREE.Vector3()), dx = c.x - m.p[0], dz = c.z - m.p[2], len = Math.hypot(dx, dz) || 1, far = Math.min(Math.max(1.1 / v.k, m.r * 4), Math.max(len, 0.9 / v.k));
+    v.controls.autoRotate = false;
+    v.stand([m.p[0] + dx / len * far, Math.max(v.floorY() + 0.5 / v.k, m.p[1] + 0.2 / v.k), m.p[2] + dz / len * far], m.p, 50);
+  };
+
   /* ------------------------------------------------------------------ marking a picture by hand */
   function smear(x, b, W, H) {   /* a box becomes at most 4 x 4 flat patches */
     var X = Math.max(0, Math.floor(b.x)), Y = Math.max(0, Math.floor(b.y)), w = Math.min(W - X, Math.ceil(b.w)), h = Math.min(H - Y, Math.ceil(b.h));

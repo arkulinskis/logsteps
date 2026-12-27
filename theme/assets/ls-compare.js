@@ -228,6 +228,7 @@
       return new Promise(function (go) { setTimeout(go, 40); }).then(function () { if (!h.dead) start(g[0], g[1]); });
     }).catch(function (e) { console.warn('before and after:', e && e.message); load.error(e.message || 'Couldn\'t load these rooms.'); });
 
+    function marksOf(s) { return s.smear || (s.blur && s.blur.marks) || []; }
     function start(ga, gb) {
       T = window.THREE;
       [ga, gb].forEach(function (g) { g.setIndex(null); });
@@ -236,8 +237,9 @@
       else h.score = LS.alignScore(ga.attributes.position.array, kA, gb.attributes.position.array, kB, al);
       h.auto = auto;
       V = h.v = new LS.Viewer(viewEl, { path: pair.before.path, background: getComputedStyle(document.documentElement).getPropertyValue('--c-stage').trim() || '#2a231e' });
-      V.setModel(ga, null); V.setScale(kA);
+      V.setModel(ga, null); V.setScale(kA); V.blur(marksOf(pair.before));
       if (!gb.attributes.color) { var c = new Float32Array(gb.attributes.position.count * 3).fill(0.6); gb.setAttribute('color', new T.BufferAttribute(c, 3)); }
+      LS.smearColours(gb, marksOf(pair.after));   /* what the owner blurred stays out of this view and its sheet too */
       B.geom = gb; B.photo = gb.attributes.color.array.slice(); B.mat = V.layers.points.obj.material.clone(); B.mat.clippingPlanes = [V.clip];
       B.obj = new T.Points(gb, B.mat); B.group = new T.Group(); B.group.add(B.obj); B.group.visible = false; V.scene.add(B.group);
       B.gone = new T.Points(new T.BufferGeometry(), B.mat.clone()); B.gone.material.clippingPlanes = [V.clip]; B.gone.visible = false; V.scene.add(B.gone);

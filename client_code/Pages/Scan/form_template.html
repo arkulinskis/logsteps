@@ -27,7 +27,7 @@
             <p class="sc-stage sc-stage-bad">This scan didn't work</p>
             <anvil-component type="Label" name="w_error" prop:role='["muted-text"]'></anvil-component>
             <div anvil:name="retry_part">
-              <p class="small muted">Try again with a different quality, or scan the room again in better light.</p>
+              <anvil-component type="Label" name="w_coach" prop:role='["fine-print"]'></anvil-component>
               <div class="ui-row sc-retry">
                 <anvil-component type="DropDown" name="retry_quality" prop:role='["sc-quality"]'></anvil-component>
                 <anvil-component type="Button" name="retry_button" prop:text="Try again" prop:role='["btn", "btn-primary", "ic-refresh"]'></anvil-component>
@@ -42,6 +42,7 @@
           <div anvil:name="progress_part">
             <anvil-component type="Label" name="w_stage" prop:role='["sc-stage"]'></anvil-component>
             <div class="sc-bar"><i class="sc-bar-fill" anvil:name="w_bar"></i></div>
+            <anvil-component type="Label" name="w_estimate" prop:role='["sc-estimate"]'></anvil-component>
             <anvil-component type="Label" name="w_station" prop:role='["fine-print"]'></anvil-component>
             <anvil-component type="RepeatingPanel" name="steps" prop:item_template="Logsteps.Items.StepRow" prop:role='["sc-steps"]'></anvil-component>
             <p class="small muted sc-close-note">You can close this page or switch your phone off: the frames are saved, and the room appears in your list when it's ready.</p>
@@ -111,7 +112,9 @@
             <div class="ui-row sc-meas-actions">
               <anvil-component type="Button" name="measure_button" prop:text="Measure" prop:role='["btn", "btn-sm", "ic-ruler"]'></anvil-component>
               <anvil-component type="Button" name="fit_button" prop:text="Will it fit?" prop:role='["btn", "btn-sm", "ic-box"]'></anvil-component>
+              <anvil-component type="Button" name="way_button" prop:text="The way in" prop:tooltip="Doors and hallways your furniture has to pass" prop:role='["btn", "btn-sm", "ic-door"]'></anvil-component>
             </div>
+            <a class="sc-listlink" anvil:name="list_link" href="#home"><i class="ic ic-print"></i>List to send, print or save</a>
           </div>
 
           <div class="sc-card nd-side">
@@ -123,6 +126,10 @@
 
           <div class="sc-card nd-side sc-share" anvil:name="share_card">
             <h2 class="sc-h"><i class="ic ic-link"></i>Share</h2>
+            <div class="sc-look" anvil:name="look_part">
+              <anvil-component type="Label" name="look_text"></anvil-component>
+              <a class="ui-btn sm" anvil:name="look_link" href="#home"><i class="ic ic-blur"></i>Faces, papers and screens</a>
+            </div>
             <div class="ui-seg" role="group" aria-label="Who can see it">
               <anvil-component type="Button" name="v_private" prop:text="Private" prop:role='["seg", "ic-lock"]'></anvil-component>
               <anvil-component type="Button" name="v_link" prop:text="Link" prop:role='["seg", "ic-link"]'></anvil-component>
@@ -144,29 +151,27 @@
                 <label class="ui-check"><input type="checkbox" anvil:dom-node="share_preview"><span>Show a picture of the room when the link is pasted in a message</span></label>
                 <label class="ui-check" anvil:name="tick_footage"><input type="checkbox" anvil:dom-node="share_footage"><span>Include the camera footage from the walk. It can show more than the 3D room does</span></label>
                 <label class="ui-check" anvil:name="tick_search"><input type="checkbox" anvil:dom-node="share_search"><span>Let search engines list this room</span></label>
+                <label class="ui-check"><input type="checkbox" anvil:dom-node="share_agent"><span>Show my card: photo, name and number. <a href="#profile">Edit your card</a></span></label>
               </div>
+              <label class="ui-field" anvil:name="listing_part"><span>Link to the advert <em>(optional, https)</em></span>
+                <anvil-component type="TextBox" name="listing_box" prop:placeholder="https://"></anvil-component></label>
             </div>
           </div>
 
           <div class="sc-card nd-side" anvil:name="together">
-            <h2 class="sc-h"><i class="ic ic-layers"></i>With other scans</h2>
-            <p class="small muted">See what changed since an earlier scan of this room, or place it next to your other rooms.</p>
-            <div class="ui-row">
-              <anvil-component type="Button" name="compare_button" prop:text="Before and after" prop:role='["btn", "btn-sm", "ic-layers"]'></anvil-component>
-              <anvil-component type="Button" name="home_button" prop:text="Put in a home" prop:role='["btn", "btn-sm", "ic-home"]'></anvil-component>
+            <h2 class="sc-h"><i class="ic ic-layers"></i>Use this room</h2>
+            <div class="sc-uses">
+              <a anvil:name="pack_link" href="#home"><i class="ic ic-image"></i><span><b>Listing package</b> Pictures, floor plan and 3D link for an advert</span></a>
+              <a anvil:name="things_link" href="#home"><i class="ic ic-inbox"></i><span><b>Home inventory</b> What stands here and what it cost, only for you</span></a>
+              <a anvil:name="plan_link" href="#home"><i class="ic ic-plan"></i><span><b>Floor plan</b> Print it, or save a PDF or picture</span></a>
+              <a anvil:name="studio_link" href="#home"><i class="ic ic-brush"></i><span><b>Studio</b> Crop, clean and recolour on a computer</span></a>
+              <button type="button" anvil:name="compare_link" anvil:on-dom:click="self.compare_click"><i class="ic ic-history"></i><span><b>Before and after</b> See what changed since an earlier scan</span></button>
+              <button type="button" anvil:name="home_link" anvil:on-dom:click="self.home_click"><i class="ic ic-home"></i><span><b>Put in a home</b> Next to your other rooms</span></button>
             </div>
           </div>
 
-          <div class="sc-card nd-side">
-            <h2 class="sc-h"><i class="ic ic-edit"></i>Edit and download</h2>
-            <a class="ui-btn primary block sc-studio" anvil:name="studio_link" href="#home"><i class="ic ic-brush"></i>Open in Studio</a>
-            <p class="small muted sc-studio-note">Crop, clean, level the floor, calibrate the size and recolour, on a computer.</p>
-            <a class="ui-btn block sc-plan-link" anvil:name="plan_link" href="#home"><i class="ic ic-plan"></i>Floor plan: print, PDF or PNG</a>
-            <div class="sc-dl">
-              <anvil-component type="Button" name="dl_cloud" prop:text="Points (.ply)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
-              <anvil-component type="Button" name="dl_mesh" prop:text="Surface (.ply)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
-              <anvil-component type="Button" name="dl_glb" prop:text="3D file (.glb)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
-            </div>
+          <div class="sc-card nd-side" anvil:name="visitor_tools">
+            <a class="ui-btn block" anvil:name="plan_link2" href="#home"><i class="ic ic-plan"></i>Floor plan: print, PDF or PNG</a>
           </div>
 
           <div class="sc-card nd-side sc-notes" anvil:name="notes_card">
@@ -174,19 +179,28 @@
             <anvil-component type="TextArea" name="notes_box" prop:placeholder="Paint colours, what to buy, ideas…"></anvil-component>
           </div>
 
-          <div class="sc-card nd-side" anvil:name="versions_card">
-            <h2 class="sc-h"><i class="ic ic-history"></i>Versions</h2>
-            <anvil-component type="RepeatingPanel" name="versions" prop:item_template="Logsteps.Items.VersionRow" prop:role='["sc-vers"]'></anvil-component>
-          </div>
-
-          <div class="sc-card nd-side" anvil:name="footage_card">
-            <h2 class="sc-h"><i class="ic ic-image"></i>Footage</h2>
-            <anvil-component type="Label" name="footage_text" prop:role='["fine-print"]'></anvil-component>
-            <div class="ui-row" anvil:name="footage_actions">
-              <anvil-component type="Button" name="reprocess_button" prop:text="Process again" prop:role='["btn", "btn-sm", "ic-refresh"]'></anvil-component>
-              <anvil-component type="Button" name="delfootage_button" prop:text="Delete footage" prop:role='["btn", "btn-sm", "btn-danger", "ic-trash"]'></anvil-component>
+          <details class="sc-card nd-side sc-more">
+            <summary><i class="ic ic-more"></i>Files, versions and footage</summary>
+            <h2 class="sc-h">Download</h2>
+            <div class="sc-dl">
+              <anvil-component type="Button" name="dl_cloud" prop:text="Points (.ply)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
+              <anvil-component type="Button" name="dl_mesh" prop:text="Surface (.ply)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
+              <anvil-component type="Button" name="dl_glb" prop:text="3D file (.glb)" prop:role='["btn", "btn-sm", "ic-download"]'></anvil-component>
             </div>
-          </div>
+            <anvil-component type="Label" name="dl_note" prop:text="Your own point and surface files are the original, without blurred spots. Think of that before you pass them on." prop:role='["fine-print"]'></anvil-component>
+            <div anvil:name="versions_card">
+              <h2 class="sc-h sc-h-gap">Versions</h2>
+              <anvil-component type="RepeatingPanel" name="versions" prop:item_template="Logsteps.Items.VersionRow" prop:role='["sc-vers"]'></anvil-component>
+            </div>
+            <div anvil:name="footage_card">
+              <h2 class="sc-h sc-h-gap">Footage</h2>
+              <anvil-component type="Label" name="footage_text" prop:role='["fine-print"]'></anvil-component>
+              <div class="ui-row" anvil:name="footage_actions">
+                <anvil-component type="Button" name="reprocess_button" prop:text="Process again" prop:role='["btn", "btn-sm", "ic-refresh"]'></anvil-component>
+                <anvil-component type="Button" name="delfootage_button" prop:text="Delete footage" prop:role='["btn", "btn-sm", "btn-danger", "ic-trash"]'></anvil-component>
+              </div>
+            </div>
+          </details>
           <anvil-component type="Button" name="delete_button" prop:text="Delete this room" prop:role='["btn", "btn-danger", "btn-block", "ic-trash"]'></anvil-component>
         </aside>
       </div>

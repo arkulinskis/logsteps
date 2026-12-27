@@ -18,8 +18,9 @@ class Viewer(ViewerTemplate):
         self.h = ls.NULL
         super().__init__(**properties)
 
-    def show_scan(self, scan, edit=False, keep_hint=""):
-        """edit: the owner's own room page (Save / It's really... on the measure bar, Keep it for boxes)."""
+    def show_scan(self, scan, edit=False, keep_hint="", way=False):
+        """edit: the owner's own room page (Save / It's really... on the measure bar, Keep it for boxes).
+        way: show "Does it get in?" on the furniture bar (event way_asked, client_code/way.py)."""
         self.dispose()
         view = self.dom_nodes["view"]
         view.innerHTML = ""
@@ -33,6 +34,8 @@ class Viewer(ViewerTemplate):
         hooks["fit"] = self._fit
         hooks["fits"] = self._fits
         hooks["units"] = self._units
+        if way:
+            hooks["way"] = self._way
         self.h = ls.LS.mountView(view, self.dom_nodes["bar"], json.dumps(scan),
                                  json.dumps({"autoRotate": bool(self.auto_rotate), "canEdit": bool(edit), "keepHint": keep_hint}),
                                  hooks)
@@ -49,8 +52,11 @@ class Viewer(ViewerTemplate):
     def _fit(self):
         self.raise_event("fit_requested")
 
-    def _fits(self, fits_json):
-        self.raise_event("fits_changed", fits=json.loads(fits_json or "[]"))
+    def _fits(self, op, fit_json):
+        self.raise_event("fits_changed", op=str(op), item=json.loads(fit_json or "{}"))
+
+    def _way(self, box_json):
+        self.raise_event("way_asked", box=json.loads(box_json or "{}"))
 
     def _units(self, units):
         self.raise_event("units_changed", units=str(units))
@@ -86,6 +92,24 @@ class Viewer(ViewerTemplate):
     def set_fits(self, items):
         if self.h is not None:
             self.h.setFits(json.dumps(items or []))
+
+    def set_doors(self, items):
+        """The doorways and hallways of Dialogs/WayIn: lines on the floor, and the answer on the furniture bar."""
+        if self.h is not None:
+            self.h.setDoors(json.dumps(items or []))
+
+    def blur(self, marks):
+        """Smear the colours inside these marks (what visitors get, see Privacy.py)."""
+        if self.h is not None:
+            self.h.blur(json.dumps(marks or []))
+
+    def show_marks(self, marks, sel=""):
+        if self.h is not None:
+            self.h.marks(json.dumps(marks or []), sel)
+
+    def engine(self):
+        """LS.mountView's handle for the engines that work inside the view (LS.findPrivate, LS.coachDemo), or None."""
+        return self.h if self.is_ready() else None
 
     def start_measure(self):
         """Measuring on (the next two taps make a line). False if the room hasn't loaded yet."""

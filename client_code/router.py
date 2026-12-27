@@ -28,6 +28,11 @@ PAGES = {
     "compare": ("user", "Before and after"),
     "c": (None, "Before and after"),
     "studio": ("user", "Studio"),
+    "privacy": ("user", "Before you share"),
+    "package": ("user", "Listing package"),
+    "pack": (None, "Listing package"),
+    "list": (None, "Sizes to hand over"),
+    "things": ("user", "Home inventory"),
     "profile": ("user", "Your profile"),
     "admin": ("admin", "Admin"),
 }
@@ -71,6 +76,18 @@ def _form(name):
     if name in ("compare", "c"):
         from .Pages.Compare import Compare
         return (lambda args: Compare(args=args, visitor=True)) if name == "c" else Compare
+    if name == "privacy":
+        from .Pages.Privacy import Privacy
+        return Privacy
+    if name in ("package", "pack"):
+        from .Pages.Pack import Pack
+        return (lambda args: Pack(args=args, visitor=True)) if name == "pack" else Pack
+    if name == "list":
+        from .Pages.SizeList import SizeList
+        return SizeList
+    if name == "things":
+        from .Pages.Things import Things
+        return Things
     if name == "profile":
         from .Pages.Profile import Profile
         return Profile

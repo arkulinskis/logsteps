@@ -24,9 +24,14 @@ events:
   - name: fit_requested
     description: The Fit button was pressed (open Dialogs/FitBox, then add_fit)
   - name: fits_changed
-    description: "Owners: the kept furniture boxes changed (kept, moved, turned, removed): fits = [{label, w, d, h, x, z, a}]"
+    description: "Owners: one kept furniture box changed: op 'put' (kept, moved, turned) or 'del', item = {id, label, w, d, h, x, z, a}"
     parameters:
-      - name: fits
+      - name: op
+      - name: item
+  - name: way_asked
+    description: "Does it get in? was pressed on the furniture bar: box = {label, w, d, h} (only with show_scan(way=True))"
+    parameters:
+      - name: box
   - name: units_changed
     description: The m / ft-in switch in the Display pop-over changed (units = 'm' or 'ft')
     parameters:
@@ -38,8 +43,8 @@ help_text: |
   The 3D view of a scan (three.js, theme/assets/ls-viewer.js) with its control bar (Orbit / Walk / Plan, Replay,
   Measure, Fit, Display, picture, full screen). Call show_scan(scan, edit) with the scan dict from the server; the
   model loads in the background (event ready). pick(hint) makes the next tap a pin (event picked); set_pins(list),
-  set_measures(list), set_scale(k), add_fit(spec), set_fits(list), start_measure(), thumbnail(), download(kind) and
-  dispose() talk to the engine.
+  set_measures(list), set_scale(k), add_fit(spec), set_fits(list), set_doors(list), blur(marks), show_marks(marks, id),
+  start_measure(), thumbnail(), download(kind) and dispose() talk to the engine.
 ---
 <div class="ls-viewer-box">
   <div class="ls-view" anvil:dom-node="view"></div>

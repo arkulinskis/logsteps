@@ -11,13 +11,15 @@ Written by tools/lifetime_rollout.py from APP_MAKER/money/lifetime/plan.json; ed
 """
 APP_NAME = "Logsteps"
 FREE = [
-    "Scanning, viewing, measuring, Studio and sharing",
-    "Every download and the floor plan sheet",
+    "Scanning with the coach, measuring, blurring, Studio and sharing",
+    "Every download, the floor plan sheet and your home inventory",
     "One home with 3 rooms, one before and after",
+    "One listing package, your card on one shared room",
 ]
 PAID = [
     "Up to 20 homes with 30 rooms each",
     "Up to 50 before-and-afters",
+    "Up to 100 listing packages, your card on every room",
     "Your own name and logo on printed sheets",
 ]
 PRICE = 29

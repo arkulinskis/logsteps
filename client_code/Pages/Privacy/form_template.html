@@ -1,0 +1,55 @@
+<anvil-form layout="Logsteps.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap sc-wrap">
+      <div class="ui-empty" anvil:name="missing">
+        <i class="ic ic-lock"></i>
+        <anvil-component type="Label" name="missing_text" prop:role='["empty-h"]'></anvil-component>
+        <a class="ui-btn primary" href="#home">Your rooms</a>
+      </div>
+      <div anvil:name="page_part">
+        <div class="pv-head">
+          <a class="ui-btn ghost sm" anvil:name="back_link" href="#home"><i class="ic ic-back"></i>Back to the room</a>
+          <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+          <p class="muted">Faces in photos, letters on the table, a screen that is on: blur them here and nobody else gets them, not in the 3D room, not in pictures and not in a listing package. We help you search, but we don't find everything. You decide.</p>
+        </div>
+        <div class="sc-grid">
+          <div class="sc-main"><anvil-component type="Logsteps.Components.Viewer" name="viewer" prop:view_role="sc-view"></anvil-component></div>
+          <aside class="pv-side">
+            <section>
+              <h2 class="pc-h2">Look for them</h2>
+              <div class="ui-row">
+                <anvil-component type="Button" name="find_button" prop:text="Search this room" prop:role='["btn", "btn-primary", "ic-search"]'></anvil-component>
+                <anvil-component type="Button" name="mark_button" prop:text="Mark one myself" prop:role='["btn", "ic-target"]'></anvil-component>
+              </div>
+              <anvil-component type="Label" name="find_text" prop:role='["fine-print"]'></anvil-component>
+              <div class="pv-ask" anvil:name="question">
+                <anvil-component type="Label" name="ask_text" prop:role='["strong"]'></anvil-component>
+                <div class="ui-row">
+                  <anvil-component type="Button" name="yes_button" prop:text="Blur it" prop:role='["btn", "btn-primary", "btn-sm", "ic-blur"]'></anvil-component>
+                  <anvil-component type="Button" name="no_button" prop:text="Leave it" prop:role='["btn", "btn-sm"]'></anvil-component>
+                </div>
+              </div>
+            </section>
+            <section>
+              <h2 class="pc-h2">Blurred spots</h2>
+              <anvil-component type="RepeatingPanel" name="marks_list" prop:item_template="Logsteps.Items.MarkRow" prop:role='["sc-meas-list"]'></anvil-component>
+              <p class="small muted" anvil:name="no_marks">None yet.</p>
+              <p class="small muted">Your own downloads stay as they were scanned. Everybody else gets copies in which these spots are flat patches of colour.</p>
+            </section>
+            <section>
+              <h2 class="pc-h2">Ready to show?</h2>
+              <anvil-component type="Label" name="done_text" prop:role='["fine-print"]'></anvil-component>
+              <anvil-component type="Button" name="done_button" prop:text="I've looked, it can be shown" prop:role='["btn", "btn-primary", "ic-check"]'></anvil-component>
+            </section>
+          </aside>
+        </div>
+        <section class="pv-pics" anvil:name="pics_part">
+          <h2 class="pc-h2">Camera pictures</h2>
+          <anvil-component type="Label" name="pics_text" prop:role='["fine-print"]'></anvil-component>
+          <anvil-component type="Button" name="pics_button" prop:text="Look through them" prop:role='["btn", "ic-image"]'></anvil-component>
+          <div anvil:dom-node="frames"></div>
+        </section>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

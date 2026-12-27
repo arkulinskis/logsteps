@@ -112,7 +112,8 @@ def load():
 @tables.in_transaction
 def give_sample(user):
     """One private sample scan for a new member (only once, also when two pages open at the same moment)."""
-    if user["samples_given"]:
+    user = app_tables.users.get_by_id(user.get_id())   # as it is now, not as it was before the transaction
+    if user is None or user["samples_given"]:
         return None
     user["samples_given"] = True
     info = DemoScenes.SCENES["loft"]

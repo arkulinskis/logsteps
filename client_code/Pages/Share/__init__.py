@@ -2,7 +2,7 @@ import anvil.server
 from anvil import *
 
 from ._anvil_designer import ShareTemplate
-from ... import ls, router, state
+from ... import ls, router, state, way
 
 
 class Share(ShareTemplate):
@@ -52,6 +52,9 @@ class Share(ShareTemplate):
         st = (s.get("model") or {}).get("stats") or {}
         self.kv_points.text = ls.fmt_num(st.get("points") or s.get("points"))
         self._draw_size()
+        self.agent.show_card(s.get("agent"))
+        state.set_attr(self.list_link, "href", router.href("list", self.token))
+        self.way = way.Way(self.viewer, s)
         self.cta.visible = not state.me()
 
     def _draw_size(self):
@@ -83,7 +86,7 @@ class Share(ShareTemplate):
     def form_show(self, **event_args):
         if self.scan and not self.viewer.is_ready():
             hint = "Keep it from your room page (Manage)" if self.scan.get("owner_view") else "Copy to my rooms to keep it"
-            self.viewer.show_scan(self.scan, edit=False, keep_hint=hint)
+            self.viewer.show_scan(self.scan, edit=False, keep_hint=hint, way=True)
 
     def leave(self):
         self.viewer.dispose()
@@ -94,6 +97,14 @@ class Share(ShareTemplate):
         spec = alert(FitBox(), buttons=[], role="app-dialog", dismissible=True)
         if spec and not self.viewer.add_fit(spec):
             state.toast("The room is still loading.", "error")
+
+    @handle("viewer", "way_asked")
+    def viewer_way_asked(self, box=None, **event_args):
+        self.way.open(box)
+
+    @handle("viewer", "picked")
+    def viewer_picked(self, point=None, **event_args):
+        self.way.picked(point)
 
     @handle("viewer", "units_changed")
     def viewer_units_changed(self, **event_args):

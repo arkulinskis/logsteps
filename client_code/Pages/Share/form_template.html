@@ -25,6 +25,7 @@
           </div>
         </div>
         <anvil-component type="Logsteps.Components.Viewer" name="viewer" prop:auto_rotate="true" prop:view_role="sh-view"></anvil-component>
+        <anvil-component type="Logsteps.Components.AgentCard" name="agent"></anvil-component>
         <div class="sh-info">
           <div class="sc-card nd-side">
             <h2 class="sc-h"><i class="ic ic-chat"></i>About this room</h2>
@@ -49,6 +50,7 @@
             <div anvil:name="meas_part">
               <h2 class="sc-h sc-h-gap"><i class="ic ic-ruler"></i>Measurements</h2>
               <anvil-component type="RepeatingPanel" name="measures_list" prop:item_template="Logsteps.Items.MeasureRow" prop:role='["sc-meas-list"]'></anvil-component>
+              <a class="sc-listlink" anvil:name="list_link" href="#explore"><i class="ic ic-print"></i>List to print or save</a>
             </div>
             <p class="small muted sc-foot">Use Measure under the view to check any distance yourself, and Fit to try a sofa or a bed in the room.</p>
           </div>

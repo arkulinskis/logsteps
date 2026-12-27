@@ -475,6 +475,9 @@ def set_thumb(scan_id, image, key=""):
 
 @tables.in_transaction
 def _keep_thumb(s, data, key):
+    s = app_tables.scans.get_by_id(s.get_id())   # as it is now, not as it was before the transaction
+    if s is None:
+        return C.fail("This room was deleted.")
     if (key or "") != Privacy.state(s)[2]:
         return C.fail("The blurred spots changed. The picture is made again next time you open the room.")
     kind = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
@@ -825,6 +828,9 @@ def assemble(key, parts, name):
 def _carry(s, ex):
     """What Studio moved along with the points. Without marks (an old open tab) a room that had some stays closed to visitors
     until its owner looks again (Privacy.state = "redo")."""
+    s = app_tables.scans.get_by_id(s.get_id())   # as it is now, not as it was before the transaction
+    if s is None or s["current"] is None:
+        return
     parts = {"measures": clean_measures(ex.get("measures")), "fits": clean_fits(ex.get("fits"))}
     if "doors" in ex:
         parts["doors"] = clean_doors(ex["doors"])

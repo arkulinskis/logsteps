@@ -1,0 +1,33 @@
+<anvil-form layout="Logsteps.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap sl-wrap">
+      <div class="ui-empty" anvil:name="missing">
+        <i class="ic ic-lock"></i>
+        <h2>This list can't be opened</h2>
+        <anvil-component type="Label" name="missing_text"></anvil-component>
+        <a class="ui-btn primary" href="#explore"><i class="ic ic-globe"></i>Explore public rooms</a>
+      </div>
+      <div class="sl-page" anvil:name="page_part">
+        <a class="ui-btn ghost sm pl-noprint" anvil:name="back_link" href="#home"><i class="ic ic-back"></i>Back to the room</a>
+        <anvil-component type="Label" name="title" prop:role='["page-title"]'></anvil-component>
+        <anvil-component type="Label" name="sub" prop:role='["fine-print"]'></anvil-component>
+        <div class="sl-tools pl-noprint">
+          <anvil-component type="Button" name="print_button" prop:text="Print / Save as PDF" prop:role='["btn", "btn-primary", "ic-print"]'></anvil-component>
+          <anvil-component type="Button" name="copy_button" prop:text="Copy" prop:role='["btn", "ic-copy"]'></anvil-component>
+          <anvil-component type="Button" name="send_button" prop:text="Send" prop:role='["btn", "ic-external"]'></anvil-component>
+          <anvil-component type="Button" name="csv_button" prop:text="Spreadsheet (.csv)" prop:role='["btn", "ic-download"]'></anvil-component>
+          <div class="ui-seg" role="group" aria-label="Units">
+            <anvil-component type="Button" name="u_m" prop:text="m" prop:role='["seg"]'></anvil-component>
+            <anvil-component type="Button" name="u_ft" prop:text="ft, in" prop:role='["seg"]'></anvil-component>
+          </div>
+        </div>
+        <section anvil:name="room_part"><h2 class="pc-h2">The room</h2><anvil-component type="RepeatingPanel" name="room_rows" prop:item_template="Logsteps.Items.SizeRow" prop:role='["sl-rows"]'></anvil-component></section>
+        <section anvil:name="lines_part"><h2 class="pc-h2">Measurements</h2><anvil-component type="RepeatingPanel" name="line_rows" prop:item_template="Logsteps.Items.SizeRow" prop:role='["sl-rows"]'></anvil-component></section>
+        <p class="small muted" anvil:name="none_yet">No saved measurements yet: tap Measure under the 3D room, two points, a name, Save.</p>
+        <section anvil:name="boxes_part"><h2 class="pc-h2">Furniture boxes</h2><anvil-component type="RepeatingPanel" name="box_rows" prop:item_template="Logsteps.Items.SizeRow" prop:role='["sl-rows"]'></anvil-component></section>
+        <section anvil:name="doors_part"><h2 class="pc-h2">The way in</h2><anvil-component type="RepeatingPanel" name="door_rows" prop:item_template="Logsteps.Items.SizeRow" prop:role='["sl-rows"]'></anvil-component></section>
+        <anvil-component type="Label" name="note" prop:role='["fine-print", "sl-note"]'></anvil-component>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

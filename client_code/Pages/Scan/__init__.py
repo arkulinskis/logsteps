@@ -1,9 +1,11 @@
+import json
+
 import anvil.server
 from anvil import *
 from anvil.js import window
 
 from ._anvil_designer import ScanTemplate
-from ... import groups, ls, router, state
+from ... import groups, ls, router, state, way
 
 STEPS = [("upload", "Frames uploaded"), ("clock", "In the queue"), ("cpu", "Working out the room in 3D"),
          ("layers", "Cleaning up and building the surface"), ("cube", "Ready to explore")]
@@ -19,7 +21,7 @@ class Scan(ScanTemplate):
     Not ready yet: where it is (queue position, station progress, steps, a few frames), polled every 4 s (Timer).
     Ready: the 3D view (Components/Viewer) + the side panel: name and room type, measurements, pins (Dialogs/PinEdit,
     placed by tapping the view), sharing (private / link / public, copy, new link), downloads, notes (saved when the box
-    loses focus), versions, footage (process again: Dialogs/Reprocess), delete. Makes the card picture on the owner's
+    loses focus), files, versions and footage (process again: Dialogs/Reprocess), delete. The way in: client_code/way.py. Makes the card picture on the owner's
     first open (set_thumb from the viewer)."""
 
     def __init__(self, args=(), **properties):
@@ -35,14 +37,16 @@ class Scan(ScanTemplate):
         state.set_control_attr(self.link_box, "aria-label", "Share link")
         state.set_control_attr(self.notes_box, "aria-label", "Notes")
         state.set_control_attr(self.link_box, "readonly", "readonly")
-        self.ticks = {k: self.dom_nodes["share_" + k] for k in ("preview", "footage", "search")}
+        self.ticks = {k: self.dom_nodes["share_" + k] for k in ("preview", "footage", "search", "agent")}
         for node in self.ticks.values():
             node.addEventListener("change", self._share_ticked)
+        self.way = way.Way(self.viewer, self.scan, self._save_door)
         self.title_edit.visible = False
         self.pins.add_event_handler("x-edit-pin", self._edit_pin)
         self.versions.add_event_handler("x-use", self._use_version)
         self.versions.add_event_handler("x-delete", self._delete_version)
         self.measures_list.add_event_handler("x-del", self._del_row)
+        self.measures_list.add_event_handler("x-edit", self._edit_row)
         self.hero_img_node = self.dom_nodes["hero_img"]
         self.hero_img_node.addEventListener("error", self._hide_hero)
         self.missing.visible = self.wait_part.visible = self.ready_part.visible = False
@@ -79,7 +83,7 @@ class Scan(ScanTemplate):
             self.timer.interval = 0
             self.draw_ready()
             if self.visible_on_page():
-                self.viewer.show_scan(s, edit=bool(s.get("can_edit")))
+                self.viewer.show_scan(s, edit=bool(s.get("can_edit")), way=True)
         else:
             self.viewer.dispose()
             self.ready_part.visible = False
@@ -94,7 +98,7 @@ class Scan(ScanTemplate):
     def form_show(self, **event_args):
         self._shown = True
         if self.scan and self.scan["status"] == "ready" and not self.viewer.is_ready():
-            self.viewer.show_scan(self.scan, edit=bool(self.scan.get("can_edit")))
+            self.viewer.show_scan(self.scan, edit=bool(self.scan.get("can_edit")), way=True)
 
     def leave(self):
         self.timer.interval = 0
@@ -133,6 +137,7 @@ class Scan(ScanTemplate):
         if failed:
             self.w_error.text = s.get("error") or "The scan station couldn't line the frames up."
             self.retry_part.visible = bool(s.get("frames"))
+            self.w_coach.text = self._coach_words(cap.get("coach") or {})
         else:
             self._draw_progress()
         self.w_frames.text = str(s.get("frames") or 0)
@@ -143,12 +148,25 @@ class Scan(ScanTemplate):
         self.strip.items = [{"src": "%s&i=%d" % (s["frames_url"], (i * ((s["frames"] or 1) - 1)) // max(1, n - 1))} for i in range(n)]
         self.strip.visible = n > 0
 
+    def _coach_words(self, c):
+        """What the coach saw on this walk, so a second try has a chance (counts from ls-coach.js, kept with the scan)."""
+        said = [t for ok, t in (((c.get("fast") or 0) > 2, "the phone moved too fast %d times" % (c.get("fast") or 0)),
+                                ((c.get("dark") or 0) > 0, "parts of the room were dark"),
+                                ((c.get("blur") or 0) > 2, "many pictures were blurred"),
+                                (0 < (c.get("round") or 0) < 75, "about %d%% of the room was in the picture" % (c.get("round") or 0))) if ok]
+        if said:
+            return "On this walk " + ", ".join(said) + ". A new walk will help more than trying again."
+        return "Try again with a different quality, or scan the room again in better light."
+
     def _draw_progress(self):
         s = self.scan
         st = s.get("station") or {}
         progress = s.get("progress") or 0
         self.w_stage.text = s.get("stage") or "Waiting for the scan computer"
         self.w_bar.style["width"] = "%d%%" % max(3, round(progress * 100))
+        estimate = str(ls.LS.estimateText(json.dumps(s.get("estimate")))) if s.get("estimate") else ""
+        self.w_estimate.text, self.w_estimate.visible = estimate, bool(estimate)
+        self.w_station.visible = bool(st.get("online")) or not estimate   # the estimate says "off" already
         if st.get("online"):
             self.w_station.text = "The scan computer is on" + (" (%s)" % st["gpu"] if st.get("gpu") else "") + "."
         else:
@@ -198,7 +216,13 @@ class Scan(ScanTemplate):
         self._draw_title()
         self._draw_size()
         self._draw_measures()
-        state.set_attr(self.plan_link, "href", router.href("plan", s["token"]))
+        for a in (self.plan_link, self.plan_link2):
+            state.set_attr(a, "href", router.href("plan", s["token"]))
+        state.set_attr(self.pack_link, "href", router.href("package", s["id"]))
+        state.set_attr(self.things_link, "href", router.href("things", s["id"]))
+        state.set_attr(self.list_link, "href", router.href("list", s["token"]))
+        state.set_attr(self.look_link, "href", router.href("privacy", s["id"]))
+        self.way.scan = s
         self.kv_points.text = ls.fmt_num(st.get("points") or s.get("points"))
         faces = st.get("faces") or s.get("faces")
         self.row_faces.visible = bool(faces)
@@ -208,6 +232,8 @@ class Scan(ScanTemplate):
         self._draw_pins()
         self.add_pin.visible = edit
         self.share_card.visible = self.together.visible = edit
+        self.visitor_tools.visible = not edit
+        self.dl_note.visible = bool((s.get("blur") or {}).get("marks"))
         if edit:
             self._draw_share()
         state.set_attr(self.studio_link, "href", router.href("studio", s["id"]))
@@ -259,6 +285,7 @@ class Scan(ScanTemplate):
         self.measures_list.items = rows
         self.measures_list.visible = bool(rows)
         self.no_measures.visible = not rows
+        self.list_link.visible = bool(rows)
         self.no_measures.text = ("Tap Measure, then two points in the room. Save the line to keep it here: it shows on the "
                                  "share link and the floor plan too." if edit else "No saved measurements.")
 
@@ -267,16 +294,35 @@ class Scan(ScanTemplate):
         self._draw_measures()
         self.viewer.set_scale(self.scan.get("scale_k") or 1)
 
-    # ---- measurements, the size fix, furniture boxes
+    # ---- measurements, the size fix, furniture boxes, the way in
+    def _change(self, name, op, item, quiet=False):
+        """One entry of measures, fits, doors or pins (Scans.change_list): the server keeps the rest as it is there."""
+        r = (state.call_quiet if quiet else anvil.server.call)("change_list", self.scan["id"], name, op, item)
+        if not r or not r.get("ok"):
+            state.toast((r or {}).get("error") or "That wasn't saved. Check your connection.", "error")
+            return False
+        self.scan["annotations" if name == "pins" else name] = r["items"]
+        return True
+
+    def _save_door(self, op, item):
+        return self.scan["doors"] if self._change("doors", op, item) else None
+
+    @handle("way_button", "click")
+    def way_button_click(self, **event_args):
+        self.way.open()
+        self._draw_measures()
+
+    @handle("viewer", "way_asked")
+    def viewer_way_asked(self, box=None, **event_args):
+        self.way.open(box)
+        self._draw_measures()
+
     @handle("viewer", "measured")
     def viewer_measured(self, action="", measure=None, **event_args):
         m = measure or {}
         if action == "save":
-            items = list(self.scan.get("measures") or []) + [{"a": m.get("a"), "b": m.get("b"), "label": m.get("label") or ""}]
-            r = state.call("save_measures", self.scan["id"], items)
-            if r:
-                self.scan["measures"] = r["measures"]
-                self.viewer.set_measures(r["measures"])
+            if self._change("measures", "put", {"a": m.get("a"), "b": m.get("b"), "label": m.get("label") or ""}):
+                self.viewer.set_measures(self.scan["measures"])
                 self._draw_measures()
                 state.toast("Measurement saved", "ok")
         elif action == "fix":
@@ -336,39 +382,33 @@ class Scan(ScanTemplate):
             self.viewer.scroll_into_view(smooth=True)
 
     @handle("viewer", "fits_changed")
-    def viewer_fits_changed(self, fits=None, **event_args):
-        r = state.call_quiet("save_fits", self.scan["id"], fits or [])
-        if not r or not r.get("ok"):
-            state.toast((r or {}).get("error") or "The box wasn't saved. Check your connection.", "error")
-            return
-        self.scan["fits"] = r["fits"]
-        self._draw_measures()
+    def viewer_fits_changed(self, op="put", item=None, **event_args):
+        if self._change("fits", op, item or {}, quiet=True):
+            self._draw_measures()
 
     @handle("viewer", "units_changed")
     def viewer_units_changed(self, **event_args):
         self._draw_size()
         self._draw_measures()
 
-    def _del_row(self, kind="", i=0, **event_args):
-        if kind == "fit":
-            items = list(self.scan.get("fits") or [])
-            if 0 <= i < len(items):
-                items.pop(i)
-                r = state.call("save_fits", self.scan["id"], items)
-                if r:
-                    self.scan["fits"] = r["fits"]
-                    self.viewer.set_fits(r["fits"])
-                    self._draw_measures()
+    def _edit_row(self, kind="", id="", label="", **event_args):
+        if kind == "door":
+            self.way.open(draft=next((d for d in self.scan.get("doors") or [] if d["id"] == id), None))
+            self._draw_measures()
             return
-        items = list(self.scan.get("measures") or [])
-        if 0 <= i < len(items):
-            items.pop(i)
-            r = state.call("save_measures", self.scan["id"], items)
-            if r:
-                self.scan["measures"] = r["measures"]
-                self.viewer.set_measures(r["measures"])
-                self._draw_measures()
-                state.toast("Measurement deleted")
+        from ...Dialogs.AskText import AskText
+        m = next((x for x in self.scan.get("measures") or [] if x["id"] == id), None)
+        name = alert(AskText("Rename this measurement", "What did you measure?", label), buttons=[], role="app-dialog",
+                     dismissible=True) if m else None
+        if m and name is not None and self._change("measures", "put", dict(m, label=name)):
+            self.viewer.set_measures(self.scan["measures"])
+            self._draw_measures()
+
+    def _del_row(self, kind="", id="", **event_args):
+        name = {"fit": "fits", "door": "doors"}.get(kind, "measures")
+        if self._change(name, "del", {"id": id}):
+            getattr(self.viewer, "set_" + name)(self.scan[name])
+            self._draw_measures()
 
     def _draw_title(self):
         s = self.scan
@@ -392,7 +432,7 @@ class Scan(ScanTemplate):
             pic = self.viewer.thumbnail()
             if pic:
                 try:
-                    anvil.server.call_s("set_thumb", s["id"], pic)
+                    anvil.server.call_s("set_thumb", s["id"], pic, (s.get("blur") or {}).get("key") or "")
                 except Exception as e:
                     print("thumbnail: %r" % e)
 
@@ -443,6 +483,9 @@ class Scan(ScanTemplate):
 
     @handle("viewer", "picked")
     def viewer_picked(self, point=None, **event_args):
+        if self.way.picked(point):
+            self._draw_measures()
+            return
         if not point:
             state.toast("Tap right on the room to place a pin.", "error")
             return
@@ -458,19 +501,11 @@ class Scan(ScanTemplate):
         out = alert(PinEdit(pin=pin, is_new=idx < 0), buttons=[], role="app-dialog", dismissible=True)
         if not out:
             return
-        pins = list(self.scan.get("annotations") or [])
         if out == "remove":
-            if 0 <= idx < len(pins):
-                pins.pop(idx)
+            done = self._change("pins", "del", {"id": pin.get("id")})
         else:
-            item = {"p": pin["p"], "label": out["label"], "note": out["note"], "color": out["color"]}
-            if idx < 0:
-                pins.append(item)
-            else:
-                pins[idx] = item
-        r = state.call("save_annotations", self.scan["id"], pins)
-        if r:
-            self.scan["annotations"] = r["annotations"]
+            done = self._change("pins", "put", dict(pin, label=out["label"], note=out["note"], color=out["color"]))
+        if done:
             self._draw_pins()
             if out != "remove":
                 state.toast("Pin saved", "ok")
@@ -490,6 +525,16 @@ class Scan(ScanTemplate):
         self.send_button.visible = bool(ls.LS.canShare())
         state.set_attr(self.see_link, "href", router.href("s", s["token"]))
         share = s.get("share") or {}
+        blur = s.get("blur") or {}
+        self.look_part.visible = s.get("source") != "sample" or bool(blur.get("marks"))
+        self.look_text.text = (
+            "This version is hidden from others until you have looked at it: the blurred spots belong to an earlier version." if s.get("closed")
+            else "%s blurred for everybody else." % state.plural(len(blur["marks"]), "spot") if blur.get("marks")
+            else "You looked at this room and found nothing to hide." if s.get("checked")
+            else "Before you share: is there a face, a letter or a screen in this room?")
+        self.look_part.classes["warn"] = bool(s.get("closed"))
+        self.listing_part.visible = bool(share.get("agent"))
+        self.listing_box.text = share.get("listing") or ""
         for key, node in self.ticks.items():
             node.checked = bool(share.get(key))
         self.tick_footage.visible = bool(s.get("frames"))
@@ -498,27 +543,50 @@ class Scan(ScanTemplate):
                                else "Anyone with the link can open it, even without an account.")
 
     def _share_ticked(self, event):
-        r = state.call("update_scan", self.scan["id"], {"share": {k: bool(n.checked) for k, n in self.ticks.items()}})
-        if r:
+        key = next((k for k, n in self.ticks.items() if n.isSameNode(event.target)), "")
+        if key:
+            self._save_share({key: bool(self.ticks[key].checked)})
+
+    def _save_share(self, change):
+        r: dict = anvil.server.call("update_scan", self.scan["id"], {"share": change})
+        if r.get("ok"):
             self.scan = r["scan"]
             state.toast("Saved", "ok")
+        elif r.get("check"):
+            self._draw_share()
+            if ls.ask("Camera pictures can show people, letters and screens. Look through them first, then you can share them.",
+                      "Look at the pictures?", "Look now"):
+                router.go("privacy", self.scan["id"], "pictures")
+            return
+        else:
+            ls.show_problem(r)
         self._draw_share()
+
+    @handle("listing_box", "lost_focus")
+    def listing_box_lost_focus(self, **event_args):
+        link = (self.listing_box.text or "").strip()
+        if link != ((self.scan.get("share") or {}).get("listing") or ""):
+            self._save_share({"listing": link})
+
+    @handle("listing_box", "pressed_enter")
+    def listing_box_pressed_enter(self, **event_args):
+        self.listing_box_lost_focus()
 
     def _library(self):
         d = state.call("get_library")
         return d["scans"] if d else []
 
-    @handle("compare_button", "click")
-    def compare_button_click(self, **event_args):
+    def compare_click(self, event):
         groups.new_compare(self._library(), self.scan["id"])
 
-    @handle("home_button", "click")
-    def home_button_click(self, **event_args):
+    def home_click(self, event):
         d = state.call("get_homes")
         if d:
             groups.new_home(sorted(self._library(), key=lambda s: s["id"] != self.scan["id"]), d["limits"])
 
     def _set_vis(self, v):
+        if v != "private" and not ls.may_share(self.scan):
+            return
         r = state.call("update_scan", self.scan["id"], {"visibility": v})
         if r:
             self.scan = r["scan"]

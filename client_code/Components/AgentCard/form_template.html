@@ -1,0 +1,19 @@
+---
+custom_component: true
+toolbox_item:
+  title: Agent card
+  group: Logsteps
+help_text: |
+  The owner's photo, name, number and advert link on a shared room. Call show_card(agent) with the dict from the server, or None to hide it.
+---
+<div class="ac-host">
+  <div class="ac-card" anvil:name="card">
+    <img class="ac-photo" alt="" anvil:dom-node="photo">
+    <div class="ac-text"><b anvil:dom-node="name"></b><span anvil:dom-node="line"></span></div>
+    <img class="ac-logo" alt="" anvil:dom-node="logo">
+    <div class="ac-acts">
+      <a class="ui-btn primary" anvil:name="call_link" href="#home"><i class="ic ic-phone"></i><span anvil:dom-node="phone"></span></a>
+      <a class="ui-btn" anvil:name="listing_link" href="#home" target="_blank" rel="noopener nofollow ugc"><i class="ic ic-external"></i><span>The advert on <span anvil:dom-node="host"></span></span></a>
+    </div>
+  </div>
+</div>

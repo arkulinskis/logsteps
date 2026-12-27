@@ -5,7 +5,7 @@ from anvil import *
 from anvil.js import window
 
 from ._anvil_designer import PlaceTemplate
-from ... import ls, router, state
+from ... import ls, router, state, way
 
 
 class Place(PlaceTemplate):
@@ -58,6 +58,8 @@ class Place(PlaceTemplate):
             return
         self.room = r["scan"]
         self.room_part.visible = True
+        self.way = way.Way(self.viewer, self.room)
+        self.agent.show_card(self.room.get("agent"))
         self.room_title.text = self.room["title"]
         self.back_button.text = "Back to " + (r.get("home") or "the home")
         rooms = r.get("rooms") or []
@@ -68,7 +70,7 @@ class Place(PlaceTemplate):
     @handle("", "show")
     def form_show(self, **event_args):
         if self.room and not self.viewer.is_ready():
-            self.viewer.show_scan(self.room, edit=False, keep_hint="Boxes are not kept on a shared home")
+            self.viewer.show_scan(self.room, edit=False, keep_hint="Boxes are not kept on a shared home", way=True)
 
     @handle("viewer", "fit_requested")
     def viewer_fit_requested(self, **event_args):
@@ -76,6 +78,14 @@ class Place(PlaceTemplate):
         spec = alert(FitBox(), buttons=[], role="app-dialog", dismissible=True)
         if spec and not self.viewer.add_fit(spec):
             state.toast("The room is still loading.", "error")
+
+    @handle("viewer", "way_asked")
+    def viewer_way_asked(self, box=None, **event_args):
+        self.way.open(box)
+
+    @handle("viewer", "picked")
+    def viewer_picked(self, point=None, **event_args):
+        self.way.picked(point)
 
     @handle("back_button", "click")
     def back_button_click(self, **event_args):
@@ -106,6 +116,7 @@ class Place(PlaceTemplate):
         self.hint.text = ("Drag a room to move it: walls snap together. Drag the table to look around." if edit else
                           "Drag to look around. Open a room to walk through it.") if rooms else "Add a room to start."
         self.rooms.items = [dict(r, can_edit=edit, on=r["id"] == self.sel) for r in rooms]
+        self._draw_doors()
         self.add_part.visible = edit and bool(self.others)
         self.add_box.items = [(o["title"], o["id"]) for o in self.others]
         self.share_part.visible, self.visitor_part.visible = edit, self.visitor
@@ -114,6 +125,44 @@ class Place(PlaceTemplate):
         self.signup_link.visible = not state.me()
         if edit:
             self._draw_share()
+
+    # ---------------------------------------------------------------- rooms joined at their doors
+    def _marked(self):
+        """[(room, door)] for every doorway that was marked in a scan with two taps."""
+        return [(r, d) for r in self.home["rooms"] for d in r.get("doors") or [] if d.get("a") and d.get("b") and d.get("kind") == "door"]
+
+    def _draw_doors(self):
+        edit, doors = not self.visitor, self._marked()
+        self.door_part.visible = edit and len(self.home["rooms"]) > 1
+        rooms = {r["id"] for r, d in doors}
+        self.join_row.visible = len(rooms) > 1
+        items = [("%s: %s" % (r["title"], d.get("label") or "Doorway"), "%s|%s" % (r["id"], d["id"])) for r, d in doors]
+        for box in (self.door_a, self.door_b):
+            was = box.selected_value
+            box.items = items
+            if was in [v for t, v in items]:
+                box.selected_value = was
+        if len(rooms) > 1 and str(self.door_a.selected_value or "").split("|")[0] == str(self.door_b.selected_value or "").split("|")[0]:
+            first = str(self.door_a.selected_value or items[0][1]).split("|")[0]
+            self.door_b.selected_value = next(v for t, v in items if v.split("|")[0] != first)
+        joined = self.table.joined()
+        self.door_text.text = (
+            "Mark the same doorway in two rooms (open a room, The way in, Doorway, Mark it in the room), and they can be put together there." if len(rooms) < 2
+            else "Choose the same doorway as it is in both rooms. The second room is turned and moved to it; correct it by hand afterwards.") + (
+            " Joined now: %s." % ", ".join("%s and %s" % (a, b) for a, b in joined) if joined else "")
+
+    @handle("join_button", "click")
+    def join_button_click(self, **event_args):
+        a, b = [str(x.selected_value or "").split("|") for x in (self.door_a, self.door_b)]
+        if len(a) < 2 or len(b) < 2 or a[0] == b[0]:
+            state.toast("Choose a doorway in two different rooms.", "error")
+            return
+        if self.table.join(a[0], a[1], b[0], b[1]):
+            self.sel = b[0]
+            self.draw()
+            state.toast("Joined at the door. Drag or turn the room if it isn't right", "ok")
+        else:
+            state.toast("The rooms are still loading. Try again in a moment.", "error")
 
     def _draw_share(self):
         on, hidden = bool(self.home["shared"]), len([r for r in self.home["rooms"] if not r["show"]])
@@ -140,6 +189,11 @@ class Place(PlaceTemplate):
         self.sel = id or ""
         self.draw()
 
+    @handle("table", "loaded")
+    def table_loaded(self, **event_args):
+        if not self.visitor:
+            self._draw_doors()   # a room's small copy arrived: now its doorways are known
+
     @handle("table", "moved")
     def table_moved(self, place=None, **event_args):
         for r in self.home["rooms"]:
@@ -147,6 +201,7 @@ class Place(PlaceTemplate):
         r = state.call_quiet("update_home", self.home["id"], {"place": place or {}})
         if not r or not r.get("ok"):
             state.toast((r or {}).get("error") or "That move wasn't saved. Check your connection.", "error")
+        self._draw_doors()
 
     def _act(self, what="", id="", **event_args):
         room = next((r for r in self.home["rooms"] if r["id"] == id), None)
@@ -243,6 +298,11 @@ class Place(PlaceTemplate):
 
     @handle("share_button", "click")
     def share_button_click(self, **event_args):
+        shown = [r for r in self.home["rooms"] if r["show"]]
+        if not self.home["shared"]:
+            new = next((r for r in shown if not r.get("checked") and r.get("source") != "sample"), None)
+            if new is not None and not ls.may_share(new):
+                return
         if self._save({"shared": not self.home["shared"]}):
             state.toast("Anyone with the link can see it" if self.home["shared"] else "The link is off. Only you can see it now", "ok")
 
