@@ -30,7 +30,6 @@ class Place(PlaceTemplate):
         self.table.edit = not visitor
         self.rooms.add_event_handler("x-act", self._act)
         state.set_control_attr(self.title_box, "aria-label", "Name of this home")
-        state.set_control_attr(self.add_box, "aria-label", "Room to add")
         if visitor and len(args) > 1:
             self._load_room(args[1])
             return

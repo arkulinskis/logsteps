@@ -53,7 +53,7 @@
               <h2 class="pc-h2">Rooms</h2>
               <anvil-component type="RepeatingPanel" name="rooms" prop:item_template="Logsteps.Items.HomeRoom" prop:role='["contents"]'></anvil-component>
               <div class="pc-add" anvil:name="add_part">
-                <anvil-component type="DropDown" name="add_box"></anvil-component>
+                <label class="ui-field"><span class="ui-sr">Room to add</span><anvil-component type="DropDown" name="add_box"></anvil-component></label>
                 <anvil-component type="Button" name="add_button" prop:text="Add this room" prop:role='["btn", "ic-plus"]'></anvil-component>
               </div>
               <div class="pc-doors" anvil:name="door_part">

@@ -29,7 +29,7 @@
             <div anvil:name="retry_part">
               <anvil-component type="Label" name="w_coach" prop:role='["fine-print"]'></anvil-component>
               <div class="ui-row sc-retry">
-                <anvil-component type="DropDown" name="retry_quality" prop:role='["sc-quality"]'></anvil-component>
+                <label class="ui-field"><span class="ui-sr">Quality</span><anvil-component type="DropDown" name="retry_quality" prop:role='["sc-quality"]'></anvil-component></label>
                 <anvil-component type="Button" name="retry_button" prop:text="Try again" prop:role='["btn", "btn-primary", "ic-refresh"]'></anvil-component>
               </div>
             </div>
@@ -47,11 +47,11 @@
             <anvil-component type="RepeatingPanel" name="steps" prop:item_template="Logsteps.Items.StepRow" prop:role='["sc-steps"]'></anvil-component>
             <p class="small muted sc-close-note">You can close this page or switch your phone off: the frames are saved, and the room appears in your list when it's ready.</p>
           </div>
-          <dl class="sc-kv sc-kv-gap">
-            <div class="kv-row"><dt>Frames</dt><dd><anvil-component type="Label" name="w_frames"></anvil-component></dd></div>
-            <div class="kv-row" anvil:name="row_walk"><dt>Walk</dt><dd><anvil-component type="Label" name="w_walk"></anvil-component></dd></div>
-            <div class="kv-row"><dt>Quality</dt><dd><anvil-component type="Label" name="w_quality"></anvil-component></dd></div>
-          </dl>
+          <div class="sc-kv sc-kv-gap">
+            <div class="kv-row"><span class="k">Frames</span><span class="v"><anvil-component type="Label" name="w_frames"></anvil-component></span></div>
+            <div class="kv-row" anvil:name="row_walk"><span class="k">Walk</span><span class="v"><anvil-component type="Label" name="w_walk"></anvil-component></span></div>
+            <div class="kv-row"><span class="k">Quality</span><span class="v"><anvil-component type="Label" name="w_quality"></anvil-component></span></div>
+          </div>
           <anvil-component type="RepeatingPanel" name="strip" prop:item_template="Logsteps.Items.FrameThumb" prop:role='["sc-strip"]'></anvil-component>
           <div class="ui-row sc-del-row">
             <anvil-component type="Button" name="w_delete" prop:text="Delete" prop:role='["btn", "btn-sm", "btn-danger", "ic-trash"]'></anvil-component>
@@ -92,12 +92,12 @@
               <div><anvil-component type="Label" name="dim_d" prop:role='["dim-b"]'></anvil-component><span anvil:dom-node="u_d">deep · m</span></div>
               <div><anvil-component type="Label" name="dim_h" prop:role='["dim-b"]'></anvil-component><span anvil:dom-node="u_h">high · m</span></div>
             </div>
-            <dl class="sc-kv">
-              <div class="kv-row" anvil:name="row_floor"><dt>Floor</dt><dd><anvil-component type="Label" name="kv_floor"></anvil-component></dd></div>
-              <div class="kv-row"><dt>Points</dt><dd><anvil-component type="Label" name="kv_points"></anvil-component></dd></div>
-              <div class="kv-row" anvil:name="row_faces"><dt>Surface</dt><dd><anvil-component type="Label" name="kv_faces"></anvil-component></dd></div>
-              <div class="kv-row" anvil:name="row_ms"><dt>Processed in</dt><dd><anvil-component type="Label" name="kv_ms"></anvil-component></dd></div>
-            </dl>
+            <div class="sc-kv">
+              <div class="kv-row" anvil:name="row_floor"><span class="k">Floor</span><span class="v"><anvil-component type="Label" name="kv_floor"></anvil-component></span></div>
+              <div class="kv-row"><span class="k">Points</span><span class="v"><anvil-component type="Label" name="kv_points"></anvil-component></span></div>
+              <div class="kv-row" anvil:name="row_faces"><span class="k">Surface</span><span class="v"><anvil-component type="Label" name="kv_faces"></anvil-component></span></div>
+              <div class="kv-row" anvil:name="row_ms"><span class="k">Processed in</span><span class="v"><anvil-component type="Label" name="kv_ms"></anvil-component></span></div>
+            </div>
             <anvil-component type="Label" name="scale_note" prop:role='["fine-print", "sc-foot"]'></anvil-component>
             <div class="ui-row sc-fix-row">
               <anvil-component type="Button" name="fix_size" prop:text="Fix the size" prop:tooltip="Measure something you know, then tap It's really…" prop:role='["btn", "btn-sm", "ic-ruler"]'></anvil-component>

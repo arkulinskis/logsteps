@@ -13,32 +13,36 @@
   'use strict';
   var LS = window.LS = window.LS || {}, W = 96, H = 72, FOV = 62;
   LS.COACH = {
-    fast: 0.6, calm: 0.4,          /* picture widths a second: above the first we speak up, below the second we stop */
+    fast: 0.42, calm: 0.3,         /* picture widths a second: above the first we speak up, below the second we stop */
     dark: 52, light: 64,           /* mean brightness, 0 to 255 */
     jump: 0.42,                    /* two kept pictures share less than about half: the 3D can tear there */
-    match: 0.45,                   /* how alike two strips must look to be called the same view */
+    match: 0.3,                    /* how alike two pictures must look to be called the same view */
     down: -24, up: 18              /* degrees the phone has to tilt to catch floor and ceiling */
   };
-  function strip(g, cols) {
-    var n = cols ? W : H, m = cols ? H : W, a = new Float32Array(n), i, k, t = 0, sd = 0;
-    for (i = 0; i < n; i++) { var s = 0; for (k = 0; k < m; k++) s += cols ? g[k * W + i] : g[i * W + k]; a[i] = s / m; }
-    var out = new Float32Array(n);
-    for (i = 0; i < n; i++) { var l = 0, c = 0; for (k = Math.max(0, i - 9); k <= Math.min(n - 1, i + 9); k++) { l += a[k]; c++; } out[i] = a[i] - l / c; t += out[i] * out[i]; }
-    sd = Math.sqrt(t / n) || 1; for (i = 0; i < n; i++) out[i] /= Math.max(sd, 0.4);
-    return out;
+  /* how far one small picture has moved against another: both shrunk to 48 x 36, every shift tried in steps of 2, then the best one
+     refined. like = how well they then agree (-1 to 1) */
+  var LW = 48, LH = 36;
+  function look(g) {
+    var a = new Float32Array(LW * LH), x, y;
+    for (y = 0; y < LH; y++) for (x = 0; x < LW; x++) { var o = y * 2 * W + x * 2; a[y * LW + x] = (g[o] + g[o + 1] + g[o + W] + g[o + W + 1]) / 4; }
+    return a;
   }
-  function slide(a, b, max) {   /* how far b has moved against a, and how alike they then are (-1 to 1) */
-    var best = -2, at = 0, n = a.length;
-    for (var d = -max; d <= max; d++) {
-      var s = 0, aa = 0, bb = 0;
-      for (var i = Math.max(0, -d); i < Math.min(n, n - d); i++) { s += a[i] * b[i + d]; aa += a[i] * a[i]; bb += b[i + d] * b[i + d]; }
-      var c = s / (Math.sqrt(aa * bb) || 1) - Math.abs(d) * 0.0015;
-      if (c > best) { best = c; at = d; }
+  function agree(a, b, dx, dy, st) {
+    var sa = 0, sb = 0, aa = 0, bb = 0, ab = 0, n = 0;
+    for (var y = Math.max(0, -dy); y < Math.min(LH, LH - dy); y += st) for (var x = Math.max(0, -dx); x < Math.min(LW, LW - dx); x += st) {
+      var p = a[y * LW + x], q = b[(y + dy) * LW + x + dx]; sa += p; sb += q; aa += p * p; bb += q * q; ab += p * q; n++;
     }
-    return [at, best];
+    var va = aa - sa * sa / n, vb = bb - sb * sb / n;
+    return va < n * 2 || vb < n * 2 ? 0 : (ab - sa * sb / n) / Math.sqrt(va * vb);
   }
-  function look(g) { return { c: strip(g, true), r: strip(g, false) }; }
-  function shift(a, b) { var x = slide(a.c, b.c, 52), y = slide(a.r, b.r, 34); return { x: x[0] / W, y: y[0] / H, like: Math.min(x[1], y[1]), xl: x[1], far: Math.max(Math.abs(x[0]) / W, Math.abs(y[0]) / H * 0.75) }; }
+  function shift(a, b) {
+    var best = -2, at = [0, 0], dx, dy, c;
+    function tryAt(x, y, st) { c = agree(a, b, x, y, st) - (Math.abs(x) + Math.abs(y)) * 0.002; if (c > best) { best = c; at = [x, y]; } }
+    for (dy = -8; dy <= 8; dy += 2) for (dx = -30; dx <= 30; dx += 2) tryAt(dx, dy, 2);
+    var m = at; best = -2;
+    for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) tryAt(m[0] + dx, m[1] + dy, 1);
+    return { x: at[0] / LW, y: at[1] / LH, like: best, xl: best, far: Math.max(Math.abs(at[0]) / LW, Math.abs(at[1]) / LH * 0.75) };
+  }
   LS.coachShift = function (g1, g2) { return shift(look(g1), look(g2)); };
 
   function Coach(opts) {
@@ -60,7 +64,8 @@
     }
     if (m.rate) speed = Math.max(speed * 0.5, Math.min(m.rate / FOV, 3), speed > 1 ? speed : 0);
     self.last = cur; self.lastT = t; self.lastBright = f.bright;
-    self.sp += (Math.min(speed, 2.5) - self.sp) * 0.55; self.peak = Math.max(self.peak, self.sp);
+    self.raw = (self.raw || []).concat(Math.min(speed, 2.5)).slice(-3);   /* the middle one of three: a single odd picture isn't a fast walk */
+    self.sp += (self.raw.slice().sort(function (p, q) { return p - q; })[self.raw.length >> 1] - self.sp) * 0.7; self.peak = Math.max(self.peak, self.sp);
     self.br = self.br == null ? f.bright : self.br + (f.bright - self.br) * 0.4;
     self.bl += ((f.skip === 'blur' ? 1 : 0) - self.bl) * 0.35; if (f.skip === 'blur') self.skips++;
     if (m.heading != null) self.sensor = true;
@@ -110,7 +115,7 @@
       var a = i, b = i, kinds = {}, c = 0;
       for (var k = i; k < n && k - b <= 5; k++) if (bad[k]) { b = k; kinds[bad[k]] = (kinds[bad[k]] || 0) + 1; c++; }
       var why = Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p]; })[0];
-      if (c >= (why === 'dark' ? 8 : 2) || (why === 'jump' && log[a].far >= 0.55)) weak.push({ a: Math.max(0, a - 1), b: b, why: why, n: c });
+      if (c >= (why === 'dark' ? 8 : 2)) weak.push({ a: Math.max(0, a - 1), b: b, why: why, n: c });
       i = b;
     }
     var WHY = { jump: 'you moved too fast, so the pictures hardly overlap', blur: 'most pictures were blurred', dark: 'it was too dark' };

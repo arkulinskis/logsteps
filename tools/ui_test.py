@@ -89,6 +89,8 @@ def drive(script, window, out, shots=(), seed=False):
         code = (ROOT / "tools" / "ui" / script).read_text(encoding="utf-8")
         if "/*AXE*/" in code:
             code = code.replace("/*AXE*/", "window.__AXE_SRC = %s;" % json.dumps(AXE.read_text(encoding="utf-8")), 1)
+        if "/*SEED*/" in code:   # the sample member of seed.js, made inside the script
+            code = code.replace("/*SEED*/", "window.__SEED = function () { return %s };" % (ROOT / "tools" / "ui" / "seed.js").read_text(encoding="utf-8").split("*/", 1)[1].strip(), 1)
         steps.append({"eval": code})
     if seed:
         steps.append({"eval": (ROOT / "tools" / "ui" / "seed.js").read_text(encoding="utf-8")})
@@ -127,7 +129,7 @@ def main():
     failed = False
     only = args[args.index("--only") + 1] if "--only" in args else None  # e.g. --only a11y.js
     # smoke.js (every address, signed out / member / admin) runs by default
-    for script, window in (("smoke.js", "1280,1000"), ("smoke.js", "390,844"), ("a11y.js", "1280,1000"),
+    for script, window in (("smoke.js", "1280,1000"), ("smoke.js", "390,844"), ("a11y.js", "1280,1000"), ("coach_lab.js", "1280,1000"),
                            ("design.js", "1280,1000"), ("design.js", "390,844")):
         if (only and script != only) or (not only and script != "smoke.js"):
             continue

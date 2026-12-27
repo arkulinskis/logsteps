@@ -32,7 +32,6 @@ class Scan(ScanTemplate):
         self.scan: dict = {}
         self.retry_quality.items = ls.QUALITY
         self.retry_quality.selected_value = "balanced"
-        state.set_control_attr(self.retry_quality, "aria-label", "Quality")
         self.room_box.items = [(label, key) for key, label in ls.ROOMS]
         state.set_control_attr(self.link_box, "aria-label", "Share link")
         state.set_control_attr(self.notes_box, "aria-label", "Notes")

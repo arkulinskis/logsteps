@@ -170,7 +170,8 @@
     var scan = typeof scanJson === 'string' ? JSON.parse(scanJson) : scanJson;
     var opts = optsJson ? JSON.parse(optsJson) : {};
     hooks = hooks || {};
-    var h = { v: null, dead: false, picking: false };
+    window.LS_VIEW_READY = false;   /* tests wait for this and use LS.lastView */
+    var h = LS.lastView = { v: null, dead: false, picking: false };
     h.dispose = function () {
       h.dead = true;
       if (h.unsub) { h.unsub(); h.unsub = null; }
@@ -199,6 +200,7 @@
         if (hooks.pick) hooks.pick(p ? JSON.stringify([p.x, p.y, p.z]) : '');
         return false;
       };
+      window.LS_VIEW_READY = true;
       if (hooks.ready) hooks.ready();
     }).catch(function (e) { console.warn('3D view:', e && e.message); });
     /* the next tap on the room places a pin (hooks.pick gets the point) */
