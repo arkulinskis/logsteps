@@ -190,14 +190,21 @@
     all.forEach(function (v) {
       self.stand(v.p, v.to, 68);
       self.snapshot(W, H, false, 'image/jpeg', 0.5, x);
-      var d = x.getImageData(0, 0, W, H).data, full = 0, hist = {}, near = 0, j;
+      var d = x.getImageData(0, 0, W, H).data, full = 0, hist = {}, near = 0, j, ahead = [];
       for (j = 0; j < d.length; j += 4) {
         if (Math.abs(d[j] - B[0]) + Math.abs(d[j + 1] - B[1]) + Math.abs(d[j + 2] - B[2]) > 24) full++;
         var key = (d[j] >> 5) * 64 + (d[j + 1] >> 5) * 8 + (d[j + 2] >> 5); hist[key] = (hist[key] || 0) + 1;
       }
-      for (j = 0; j < pos.count; j += st) if (Math.hypot(pos.getX(j) - v.p[0], pos.getY(j) - v.p[1], pos.getZ(j) - v.p[2]) * self.k < 0.45) near++;
+      var l = new THREE.Vector3(v.to[0] - v.p[0], v.to[1] - v.p[1], v.to[2] - v.p[2]).normalize();
+      for (j = 0; j < pos.count; j += st) {
+        var ax = pos.getX(j) - v.p[0], ay = pos.getY(j) - v.p[1], az = pos.getZ(j) - v.p[2], r = Math.hypot(ax, ay, az);
+        if (r * self.k < 0.45) near++;
+        if (ax * l.x + ay * l.y + az * l.z > r * 0.94) ahead.push(r * self.k);
+      }
+      /* how far away what you look at is: a wall one metre off makes a poor picture */
+      ahead.sort(function (p, q) { return p - q; }); var deep = ahead.length ? ahead[ahead.length >> 2] : 0;
       var ent = 0; Object.keys(hist).forEach(function (q) { var f = hist[q] / (W * H); ent -= f * Math.log(f); });
-      v.full = full / (W * H); v.score = v.full * 2 + ent / 3 - Math.min(1.5, near / 60);
+      v.full = full / (W * H); v.score = v.full * 2 + ent / 3 - Math.min(1.5, near / 60) + Math.min(1, deep / 3.5) * 2.5;
     });
     var out = [];
     while (out.length < n && all.length) {
