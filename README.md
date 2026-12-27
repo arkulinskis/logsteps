@@ -57,6 +57,23 @@ measurements and furniture boxes, notes, and a sign-up nudge. Every shared room 
 - **Before and after** (`#compare/<id>`, visitors `#c/<token>`, example `#c/example`): two scans lined up automatically under
   one camera; slider, side by side, numbered list of what is new or gone (the owner
   can name each change or leave it out), a printable sheet with the three pictures. A help in a conversation, never proof.
+- **Scan coach** (Capture; "Practise the walk" on the landing page): during the walk it says one calm thing at a time: too fast, dark,
+  blurred, a side of the room not seen yet, floor or ceiling missed, back at the start; battery and storage before you begin. Sound, voice
+  and vibration are off until chosen. Before sending: "Good to send" or "Walk this part again" (only that stretch). Free.
+- **How long it takes and costs:** a range from what this scan station's own finished scans took, the place in the queue and the price (nothing).
+  With fewer than 3 such scans it says there isn't enough data; with the station off it says a scan waits and nobody knows how long.
+- **The way in** (Fit): doorways, hallways and hallway corners between the street and the room, typed or marked in the scan; upright, on its
+  side, on end or tilted; "tight: measure this one by hand" when the scan's error could change the answer.
+- **Sizes with their uncertainty:** each measurement reads "2.14 m ± 6 cm" (our own estimate); list to copy, print, CSV or share (`#list/<token>`).
+- **Privacy** (`#privacy/<id>`): blur faces, papers and screens in the 3D room and in the camera pictures. The device looks for them and only
+  ever says "maybe"; the owner looks at everything before sharing. Visitors get copies with the colours smeared, made on the server;
+  the original opens only for the owner. It doesn't promise to find everything.
+- **Listing package** (`#package/<id>`, visitors `#pack/<token>`, example `#pack/example`): 3D link, floor plan with room sizes and five still
+  pictures behind one link and in one .zip. Sizes are "about", never an official floor area. One is free, more with lifetime access.
+- **Your card** (Profile): photo, phone and listing link (https only) on the shared rooms and homes you choose.
+- **Rooms joined at a door** (a home's page): pick the door on both sides and the rooms snap together; still movable by hand.
+- **Home inventory** (`#things`, `#things/<id>`): belongings with place, photo, value, serial number and receipt; private, never part of a
+  shared room; printable sheet and CSV for the insurer. No reminders.
 - **Link previews:** Copy link gives `/room/<token>`; the room's picture shows in messages only if the owner ticked it.
   Search engines list a public room (`/rooms/<token>`, sitemap) only if ticked. Footage is left out of shared rooms unless ticked.
 - **Lifetime access** ($29 once, off until the App Secret `stripe_secret_key` is set): more homes and before-and-afters, own name and
@@ -135,8 +152,10 @@ client_code/    startup.py, router.py (page addresses), state.py, ls.py (Python 
 server_code/    Scans.py (library, capture, scan page, versions, uploads, measurements, size fix, furniture boxes),
                 Share.py (links, plan sheet, Explore, hearts, copies), Files.py (signed file links), Station.py (the scan
                 station's HTTP endpoints + admin), DemoData.py (+ DemoScenes.py, generated), Accounts, Admin, common ...
-theme/assets/   ls-viewer.js (three.js viewer: measure, fit boxes, units), ls-plan.js (floor plan sheet), ls-screens.js
+                Round 2: Privacy.py, Packs.py, Things.py, Estimates.py; Pages Privacy, Pack, SizeList, Things
+theme/assets/   ls-coach.js (scan coach), ls-private.js + pico.js (blur, on-device search), ls-pack.js, ls-tools.js (±, way in, estimate, zip)
+                ls-viewer.js (three.js viewer: measure, fit boxes, units), ls-plan.js (floor plan sheet), ls-screens.js
                 (Capture + Studio), ls-kit.js, ls-cards.js, qrcode.js (qrcode-generator, MIT), three-r147.js, app.css
 station/        logsteps_station.py (runs on the GPU computer, not in Anvil), README.md, test_station.py
-tools/          check.py, assets.py, ui_test.py + ui/smoke.js, testing/ (server tests on an Anvil mock), make_demo_scans.py
+tools/          check.py, assets.py, ui_test.py + ui/smoke.js, a11y.js (axe, sums, saves at once), coach_lab.js (the coach's limits), testing/ (server tests on an Anvil mock), make_demo_scans.py
 ```

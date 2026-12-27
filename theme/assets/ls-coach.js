@@ -153,7 +153,7 @@
   /* The landing page: practise the walk in the example room. The view flies along the example's walk at the speed and light you choose, and
      the real coach watches it. v = the viewer; el gets the sliders and the words. */
   LS.coachDemo = function (v, el) {
-    var path = v.opts.path || [], P = v.camera.position, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    var path = v.opts.path || [], P = v.camera.position, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), mid = document.createElement('canvas'), mx = mid.getContext('2d');
     c.width = W; c.height = H; if (path.length < 2) return null;
     var h = { dead: false, coach: new LS.Coach(), speed: 1, light: 1 }, at = 0, lastAt = 0, raf, pts = path.map(function (e) { return new THREE.Vector3(e[0], e[1], e[2]); }), curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
     el.innerHTML = '<p class="cd-say" role="status" data-say>Drag the sliders and see what the coach says.</p><div class="cd-row"><label><span>Your pace</span><input type="range" min="0.4" max="5" step="0.1" value="1" data-speed></label>' +
@@ -169,7 +169,11 @@
       var fi = at * path.length, i = Math.floor(fi), k = fi - i, a = path[i % path.length], b = path[(i + 1) % path.length], p = curve.getPointAt(at);
       P.copy(p); v.camera.lookAt(p.x + a[3] + (b[3] - a[3]) * k, p.y + a[4] + (b[4] - a[4]) * k, p.z + a[5] + (b[5] - a[5]) * k); v.needs = true;
       if (now - lastAt < 330) return;
-      lastAt = now; x.drawImage(v.renderer.domElement, 0, 0, W, H);
+      lastAt = now;
+      /* the room is drawn as dots: averaged down in halves, or the dots glitter in the small picture and nothing matches */
+      var from = v.renderer.domElement, big = 8; mid.width = W * big; mid.height = H * big; mx.drawImage(from, 0, 0, W * big, H * big);
+      for (; big > 1; big /= 2) mx.drawImage(mid, 0, 0, W * big, H * big, 0, 0, W * big / 2, H * big / 2);
+      x.drawImage(mid, 0, 0, W, H, 0, 0, W, H);
       var d = x.getImageData(0, 0, W, H).data, g = new Float32Array(W * H), s = 0; for (var q = 0; q < g.length; q++) { g[q] = (0.299 * d[q * 4] + 0.587 * d[q * 4 + 1] + 0.114 * d[q * 4 + 2]) * h.light; s += g[q]; }
       var hint = h.coach.offer(g, { t: now, bright: s / g.length, skip: '', kept: true }, {});
       if (h.coach.log.length > 60) h.coach.log.shift();

@@ -979,7 +979,7 @@ native_deps:
     <script src="_/theme/ls-viewer.js?v=8d446acb62"></script>
     <script src="_/theme/ls-cards.js?v=87dd4d52b1"></script>
     <script src="_/theme/ls-tools.js?v=bb91e02d3e"></script>
-    <script src="_/theme/ls-coach.js?v=bdeb0b4182"></script>
+    <script src="_/theme/ls-coach.js?v=d50c5fd572"></script>
     <script src="_/theme/ls-private.js?v=ed1b1bfcb4"></script>
     <script src="_/theme/ls-pack.js?v=e97afb407f"></script>
     <script src="_/theme/ls-screens.js?v=feb80a97b7"></script>

@@ -83,6 +83,21 @@ What a link shows: `scans.extras["share"]` {footage, preview, search}. Names for
 Honest words: sizes are estimates, a before and after isn't proof, examples say they were made on a computer, no promise about how
 long a scan waits while the scan computer is off.
 
+**Round 2 (New Dawn, Dec 2026).** The head comment of each module is its guide.
+- `ls-coach.js`: `LS.Coach` (offer / verdict / splice), limits in `LS.COACH`, measured with `ui_test.py --only coach_lab.js`: after changing a limit
+  or the picture matching, run it again and read the table. `LS.coachDemo` = the landing page's practice walk (same coach). The dots of the
+  3D view must be averaged down before the coach sees them, or it calls every view new.
+- `Estimates.py`: app_settings `station_times`, written by Station.done; fewer than 3 jobs of a kind = "not enough data", never a guess.
+- `Privacy.py` + `ls-private.js` (pico.js, faces on the device): marks per version in `extras["blur"]`. Visitors get `safe_cloud / safe_mesh / safe_mini`
+  and `scan_frames.safe`; Files.py asks Privacy on EVERY download and fails closed (unlooked picture, changed version). New file kinds or
+  new places that show a room must go through it. The browser smears with the same rule (`LS.smearColours`): change both or neither.
+- `Packs.py` + `ls-pack.js` (tables `packs`, `pack_pics`): pictures remember version + blur key; the link closes itself when either changes.
+- `Things.py` (table `things`): owner only; nothing in Scans, Share, Homes or Packs may read it.
+- `ls-tools.js`: `LS.tol / fmtPm` (±), `LS.wayIn` (doorways, corners), zip. `way.py` = the way-in list on the Scan and Share pages.
+- Home joins: `homes` layout + RoomTable `join()`; doors come from `extras` measures of kind door. Your card: `users.brand` (card), shown only where the owner ticked it.
+- `Scans.change_list` changes ONE entry of a list in a transaction (several saves at once lose nothing): don't go back to sending whole lists.
+- Tests: `tools/ui/a11y.js` seeds rooms (`seed.js`, window.SEED) and checks the pages in light and dark, the sums and four saves at once.
+
 **Tables** (anvil.yaml db_schema, all server-only): `users` (+ display_name, is_admin, is_demo, last_seen,
 samples_given, legal_*), `app_settings`, `feedback`, `scans` (owner, title, room, status
 capturing|queued|processing|ready|failed, stage, progress, visibility private|link|public, token, source
