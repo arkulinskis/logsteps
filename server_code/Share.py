@@ -9,6 +9,7 @@ from anvil.tables import app_tables
 from . import common as C
 from . import DemoData
 from . import Homes
+from . import Privacy
 from . import Scans
 
 
@@ -19,14 +20,14 @@ def _shared_scan(token):
     if s is None or s["status"] != "ready":
         return None
     me = C.me()
-    if s["visibility"] in ("link", "public") or (me is not None and (s["owner"] == me or C.is_admin(me))):
+    if (s["visibility"] in ("link", "public") and Privacy.visible(s)) or (me is not None and (s["owner"] == me or C.is_admin(me))):
         return s
     return None
 
 
 def _scope(s):
     """Owners see their shared room exactly as visitors do; only a private one opens with the owner's own pass."""
-    return "s" if s["visibility"] in ("link", "public") else "o"
+    return "s" if s["visibility"] in ("link", "public") and Privacy.visible(s) else "o"
 
 
 @anvil.server.callable
@@ -44,6 +45,7 @@ def get_shared(token):
     d = Scans.detail(s, me, shared=True, scope=_scope(s))
     d["hearted"] = bool(me is not None and app_tables.hearts.get(scan=s, user=me))
     d["owner_view"] = bool(me is not None and s["owner"] == me)
+    d["agent"] = Homes.agent_of(s)
     return C.ok(scan=d)
 
 
@@ -53,7 +55,8 @@ def list_explore(opts=None):
     DemoData.ensure_loaded()
     opts = opts if isinstance(opts, dict) else {}
     me = C.me()
-    rows = [s for s in app_tables.scans.search(tables.order_by("updated", ascending=False), visibility="public", status="ready")]
+    rows = [s for s in app_tables.scans.search(tables.order_by("updated", ascending=False), visibility="public", status="ready")
+            if Privacy.visible(s)]
     room = opts.get("room")
     if room in C.ROOMS:
         rows = [s for s in rows if s["room"] == room]
@@ -111,15 +114,25 @@ def remix(token):
     v = s["current"]
     if v is None:
         return C.fail("This scan has no 3D model yet.")
+    mine, src = s["owner"] == me, {}
+    for what in ("cloud", "mesh"):   # somebody else's copy starts from what visitors see, never from the original
+        src[what] = v[what] if mine or v[what] is None else Privacy.safe_file(s, v, what)
+        if v[what] is not None and src[what] is None:
+            return C.fail("This room can't be copied right now. Please try again later.")
     title = C.text("%s (copy)" % s["title"], 80) if s["owner"] == me else C.text("%s, from %s" % (s["title"], C.public_name(s["owner"])), 80)
     n = app_tables.scans.add_row(owner=me, title=title, room=s["room"], notes=s["notes"] or "", status="ready", stage="", progress=1,
                                  visibility="private", token=C.new_token(), source="remix", settings={}, created=C.now(),
                                  updated=C.now(), frame_count=0, views=0, hearts=0, annotations=s["annotations"] or [],
                                  path=s["path"] or [], scale_source=s["scale_source"], thumb=s["thumb"], thumb_asset=s["thumb_asset"],
-                                 cover=s["cover"], is_demo=False)
-    Scans.add_version(n, me, "remix", "Copied from %s" % C.public_name(s["owner"]), cloud=v["cloud"], mesh=v["mesh"],
+                                 cover=s["cover"] if mine else None, is_demo=False)
+    Scans.add_version(n, me, "remix", "Copied from %s" % C.public_name(s["owner"]), cloud=src["cloud"], mesh=src["mesh"],
                       asset=v["asset"], mesh_asset=v["mesh_asset"], stats=v["stats"])
-    ex = {k: x for k, x in Scans.extras_of(s).items() if k != "share"}  # the copy starts with nothing shared
+    ex = {k: x for k, x in Scans.extras_of(s).items() if k not in ("share", "blur")}  # the copy starts with nothing shared
+    kind, marks = Privacy.state(s)[:2]
+    if mine and kind == "redo":
+        ex["blur"] = {"v": {}, "had": True}
+    if marks and (mine or v["asset"]):   # the original came along, so its marks do too
+        ex["blur"] = {"v": {"1": marks}, "looked": [], "frames": False}
     if ex:
         Scans.set_extras(n, **ex)
     return C.ok(scan_id=n.get_id())

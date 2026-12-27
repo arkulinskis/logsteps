@@ -15,6 +15,7 @@ from anvil.tables import app_tables
 
 from . import common as C
 from . import DemoData
+from . import Privacy
 
 MAX_FRAMES = 600
 MAX_FRAME_BYTES = 700 * 1024
@@ -29,7 +30,7 @@ STATION_ONLINE_SECONDS = 150
 # Studio bakes the factor into the points when it saves a version (clean_stats drops k/kh there).
 STATION_EYE = 1.4
 K_MIN, K_MAX = 0.5, 2.0
-MAX_MEASURES, MAX_FITS = 40, 20
+MAX_MEASURES, MAX_FITS, MAX_DOORS, MAX_PINS = 40, 20, 20, 60
 
 
 # ----------------------------------------------------------------------------------------------- shared views
@@ -38,13 +39,13 @@ def file_url(scan, what, extra="", scope="s"):
 
 
 def share_of(scan):
-    """What the owner picked for people with the link: {footage, preview, search}. Footage (the camera pictures) and
-    search engines are off until chosen; the link preview is on for public rooms only, unless the owner says otherwise."""
+    """What the owner picked for people with the link: {footage, preview, search, agent (their card), listing (a link)}.
+    Footage (the camera pictures, only after every one was looked at: Privacy.py) and search engines are off until chosen; the link preview is on for public rooms only, unless the owner says otherwise."""
     x = extras_of(scan).get("share")
     x = x if isinstance(x, dict) else {}
     public = scan["visibility"] == "public"
-    return {"footage": bool(x.get("footage")), "preview": bool(x.get("preview", public)),
-            "search": bool(public and x.get("search"))}
+    return {"footage": bool(x.get("footage") and Privacy.frames_done(scan)), "preview": bool(x.get("preview", public)),
+            "search": bool(public and x.get("search")), "agent": bool(x.get("agent")), "listing": x.get("listing") or ""}
 
 
 def scope_for(scan, me):
@@ -54,6 +55,9 @@ def scope_for(scan, me):
 def version_urls(scan, v, scope="s"):
     if v is None:
         return None, None
+    key = Privacy.state(scan)[2] if scope != "o" else ""
+    if key and not v["asset"] and not v["mesh_asset"]:   # another address for another blur, so no old copy is reused
+        return tuple(file_url(scan, what, "&v=%d&b=%s" % (v["n"], key), scope) if v[what] else None for what in ("cloud", "mesh"))
     cloud = ("_/theme/" + v["asset"]) if v["asset"] else (file_url(scan, "cloud", "&v=%d" % v["n"], scope) if v["cloud"] else None)
     mesh = ("_/theme/" + v["mesh_asset"]) if v["mesh_asset"] else (file_url(scan, "mesh", "&v=%d" % v["n"], scope) if v["mesh"] else None)
     return cloud, mesh
@@ -66,7 +70,8 @@ def mini_url(scan, scope="s"):
         return None
     if v["asset"]:
         return "_/theme/" + v["asset"].replace(".ply", "-mini.bin")
-    return file_url(scan, "mini", "&v=%d" % v["n"], scope) if v["cloud"] or v["mesh"] else None
+    key = Privacy.state(scan)[2]
+    return file_url(scan, "mini", "&v=%d%s" % (v["n"], "&b=" + key if key else ""), scope) if v["cloud"] or v["mesh"] else None
 
 
 def thumb_url(scan, scope="s"):
@@ -78,8 +83,8 @@ def thumb_url(scan, scope="s"):
 
 
 def cover_url(scan, scope="s"):
-    """A picture from the camera: only for the owner, or for visitors when the owner shares the footage."""
-    if scan["cover"] is None or (scope != "o" and not share_of(scan)["footage"]):
+    """A picture from the camera, as it was taken: only for the owner."""
+    if scan["cover"] is None or scope != "o":
         return None
     return file_url(scan, "cover", "", scope)
 
@@ -96,6 +101,9 @@ def station_state():
             online = False
     return {"online": online, "seen": seen, "name": st.get("name") or "", "gpu": st.get("gpu") or "",
             "queue": len(app_tables.scans.search(status="queued")), "busy": len(app_tables.scans.search(status="processing"))}
+
+
+COACH = ("fast", "dark", "blur", "round", "ends", "redone")
 
 
 def _num(x):
@@ -128,30 +136,12 @@ def scale_info(scan, stats):
     return k, source, ref
 
 
-def extras_of(row):
-    """scans.extras ({measures, fits}), or {} (also before the user accepts the new column in the Anvil editor)."""
-    try:
-        x = row["extras"]
-    except Exception as e:  # column not created yet; printed so a real read error is traceable
-        print("extras not read: %r" % (e,))
-        return {}
-    return dict(x) if isinstance(x, dict) else {}
-
-
-def set_extras(row, **parts):
-    """Merge parts into scans.extras. False while the column doesn't exist yet (Schema Mismatch not accepted)."""
-    x = extras_of(row)
-    x.update(parts)
-    try:
-        row["extras"] = x
-        return True
-    except Exception as e:
-        print("extras not saved: %r" % e)
-        return False
+extras_of, set_extras = C.extras_of, C.set_extras
 
 
 def card(scan, me=None, scope=None):
     scope = scope or scope_for(scan, me)
+    seen = Privacy.info(scan) if scope == "o" else None
     v = scan["current"]
     stats = (v["stats"] if v is not None else None) or {}
     k, _, _ = scale_info(scan, stats)
@@ -170,7 +160,8 @@ def card(scan, me=None, scope=None):
             "thumb": thumb_url(scan, scope), "cover": cover_url(scan, scope), "mini": mini_url(scan, scope),
             "scale_k": k, "hearts": scan["hearts"] or 0, "views": scan["views"] or 0,
             "author": C.public_name(scan["owner"]), "demo": bool(scan["is_demo"]),
-            "mine": me is not None and scan["owner"] == me}
+            "mine": me is not None and scan["owner"] == me,
+            "checked": seen is not None and (seen["state"] == "ok" or seen["looked"]), "closed": seen is not None and seen["state"] == "redo"}
 
 
 def versions_of(scan):
@@ -187,15 +178,17 @@ def detail(scan, me, shared=False, scope=None):
     k, source, ref = scale_info(scan, (v["stats"] if v is not None else None) or {})
     ex = extras_of(scan)
     d.update({"notes": scan["notes"] or "", "error": scan["error"] or "", "path": scan["path"] or [],
-              "annotations": scan["annotations"] or [], "scale_source": source, "scale_k": k, "scale_ref": ref,
-              "measures": clean_measures(ex.get("measures")), "fits": clean_fits(ex.get("fits")),
+              "annotations": clean_annotations(scan["annotations"]), "scale_source": source, "scale_k": k, "scale_ref": ref,
+              "measures": clean_measures(ex.get("measures")), "fits": clean_fits(ex.get("fits")), "doors": clean_doors(ex.get("doors")),
               "can_edit": bool(can_edit),
               "model": {"cloud": cloud, "mesh": mesh, "n": v["n"] if v is not None else None,
                         "stats": (v["stats"] if v is not None else None) or {}},
               "frames_url": file_url(scan, "frame", "", scope) if (scan["frame_count"] or 0) and (scope == "o" or share["footage"]) else None})
     if scope == "o":
         d.update({"settings": scan["settings"] or {}, "process_ms": scan["process_ms"], "capture": scan["capture"] or {},
-                  "share": share})
+                  "share": share, "blur": Privacy.info(scan)})
+    elif v is not None and v["asset"]:
+        d["smear"] = Privacy.state(scan)[1]   # an example room: a public file, so the browser smears it
     if can_edit and not shared:
         d["versions"] = [{"n": x["n"], "source": x["source"], "note": x["note"] or "", "created": C.iso(x["created"]),
                           "author": C.public_name(x["author"]), "stats": x["stats"] or {}, "current": v is not None and x == v,
@@ -206,6 +199,8 @@ def detail(scan, me, shared=False, scope=None):
         if scan["status"] == "queued":
             ahead = [s for s in app_tables.scans.search(status="queued") if s["created"] and scan["created"] and s["created"] < scan["created"]]
             d["queue_position"] = len(ahead) + 1
+        from . import Estimates
+        d["estimate"] = Estimates.for_scan(scan)
     return d
 
 
@@ -319,6 +314,9 @@ def finish_capture(scan_id, info=None):
     s["capture"] = {"seconds": min(int(info.get("seconds") or 0), 3600), "skipped": min(int(info.get("skipped") or 0), 100000),
                     "portrait": bool(info.get("portrait")), "width": int(info.get("width") or 0), "height": int(info.get("height") or 0),
                     "motion": bool(info.get("motion"))}
+    coach = info.get("coach")  # what the coach noticed on the walk (counts only), to explain a scan that didn't work out
+    if isinstance(coach, dict):
+        s["capture"] = dict(s["capture"], coach={k: max(0, min(100, int(_num(coach.get(k)) or 0))) for k in COACH})
     held = _num(info.get("held"))  # how high the phone was held (from the member's height; the height itself stays in the browser)
     if held and 0.8 <= held <= 2.0:
         s["capture"] = dict(s["capture"], held=round(held, 3))
@@ -336,13 +334,14 @@ def get_scan(scan_id):
     if s is None:
         return C.fail("This scan doesn't exist any more.")
     if s["owner"] != me and not C.is_admin(me):
-        if s["visibility"] in ("link", "public"):
+        if s["visibility"] in ("link", "public") and Privacy.visible(s):
             return C.ok(scan=detail(s, me, shared=True), redirect="#s/" + s["token"])
         return C.fail("This scan is private.")
     return C.ok(scan=detail(s, me))
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def update_scan(scan_id, changes):
     me = C.require_user()
     s = own_scan(scan_id, me)
@@ -367,7 +366,20 @@ def update_scan(scan_id, changes):
     if isinstance(changes.get("share"), dict):
         cur = extras_of(s).get("share")
         cur = dict(cur) if isinstance(cur, dict) else {}
-        cur.update({k: bool(v) for k, v in changes["share"].items() if k in ("footage", "preview", "search")})
+        want = changes["share"]
+        if want.get("footage") and not Privacy.frames_done(s):
+            return dict(C.fail("Look through the camera pictures first. Then you can share them."), check=True)
+        if want.get("agent") and not cur.get("agent"):
+            from . import Homes
+            err = Homes.may_show_card(s, me)
+            if err:
+                return err
+        if "listing" in want:
+            link = C.web_link(want["listing"]) if want["listing"] else ""
+            if link is None:
+                return C.fail("That link doesn't look right. It has to start with https:// and lead to a normal web page.")
+            cur["listing"] = link
+        cur.update({k: bool(v) for k, v in want.items() if k in ("footage", "preview", "search", "agent")})
         if not set_extras(s, share=cur):
             return C.fail(NEEDS_SCHEMA)
     if s["visibility"] != "public" and (extras_of(s).get("share") or {}).get("search"):
@@ -448,8 +460,9 @@ def reprocess(scan_id, settings=None):
 
 
 @anvil.server.callable(require_user=True)
-def set_thumb(scan_id, image):
-    """The 3D preview picture for cards (the browser renders it the first time the owner opens a ready scan)."""
+def set_thumb(scan_id, image, key=""):
+    """The 3D preview picture for cards (the browser renders it the first time the owner opens a ready scan), drawn with the
+    marks of Privacy.py: key says which ones, and a picture drawn without today's marks is refused."""
     me = C.require_user()
     s = own_scan(scan_id, me)
     if s is None:
@@ -457,6 +470,13 @@ def set_thumb(scan_id, image):
     data = C.b64bytes(image, 400 * 1024)
     if data is None or not (data.startswith(b"\xff\xd8") or data.startswith(b"\x89PNG")):
         return C.fail("That picture isn't a JPEG or PNG (or it is too big).")
+    return _keep_thumb(s, data, key)
+
+
+@tables.in_transaction
+def _keep_thumb(s, data, key):
+    if (key or "") != Privacy.state(s)[2]:
+        return C.fail("The blurred spots changed. The picture is made again next time you open the room.")
     kind = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
     s["thumb"] = C.blob(kind, data, "thumb." + ("png" if kind == "image/png" else "jpg"))
     touch(s)
@@ -465,7 +485,7 @@ def set_thumb(scan_id, image):
 
 def clean_annotations(items):
     out = []
-    for a in (items if isinstance(items, list) else [])[:60]:
+    for i, a in enumerate((items if isinstance(items, list) else [])[:MAX_PINS]):
         if not isinstance(a, dict):
             continue
         try:
@@ -478,7 +498,7 @@ def clean_annotations(items):
         if not label:
             continue
         color = a.get("color") if a.get("color") in ("brand", "accent", "ink", "gold") else "brand"
-        out.append({"p": p, "label": label, "note": C.text(a.get("note"), 300, multiline=True), "color": color})
+        out.append({"id": C.item_id(a.get("id"), i), "p": p, "label": label, "note": C.text(a.get("note"), 300, multiline=True), "color": color})
     return out
 
 
@@ -505,20 +525,20 @@ def _point(p):
 def clean_measures(items):
     """Saved measurements: [{a: [x,y,z], b: [x,y,z], label}] in the file's coordinates (lengths x k on screen)."""
     out = []
-    for m in (items if isinstance(items, list) else [])[:MAX_MEASURES]:
+    for i, m in enumerate((items if isinstance(items, list) else [])[:MAX_MEASURES]):
         if not isinstance(m, dict):
             continue
         a, b = _point(m.get("a")), _point(m.get("b"))
-        if a is None or b is None or sum((a[i] - b[i]) ** 2 for i in range(3)) < 1e-6:
+        if a is None or b is None or sum((a[j] - b[j]) ** 2 for j in range(3)) < 1e-6:
             continue
-        out.append({"a": a, "b": b, "label": C.text(m.get("label"), 60)})
+        out.append({"id": C.item_id(m.get("id"), i), "a": a, "b": b, "label": C.text(m.get("label"), 60)})
     return out
 
 
 def clean_fits(items):
     """Furniture boxes: [{label, w, d, h (real metres, 0.1-6), x, z (file coordinates, on the floor), a (degrees)}]."""
     out = []
-    for f in (items if isinstance(items, list) else [])[:MAX_FITS]:
+    for i, f in enumerate((items if isinstance(items, list) else [])[:MAX_FITS]):
         if not isinstance(f, dict):
             continue
         w, d, h, x, z, a = (_num(f.get(key)) for key in ("w", "d", "h", "x", "z", "a"))
@@ -526,15 +546,76 @@ def clean_fits(items):
             continue
         if not all(0.1 <= v <= 6 for v in (w, d, h)) or abs(x) > 10000 or abs(z) > 10000:
             continue
-        out.append({"label": C.text(f.get("label"), 40) or "Box", "w": round(w, 3), "d": round(d, 3), "h": round(h, 3),
+        out.append({"id": C.item_id(f.get("id"), i), "label": C.text(f.get("label"), 40) or "Box", "w": round(w, 3), "d": round(d, 3), "h": round(h, 3),
                     "x": round(x, 4), "z": round(z, 4), "a": round((a or 0) % 360, 1)})
     return out
 
 
-NEEDS_SCHEMA = "This needs a quick update in the Anvil editor first (accept the new extras column). Please try again later."
+DOOR_KINDS = ("door", "hall", "turn")
+
+
+def clean_doors(items):
+    """The way in: [{id, kind (door | hall | turn), label, w, h, w2 (real metres, as typed, or None), a, b (the two sides of a
+    doorway marked in the room, file coordinates, or None)}]. turn = a hallway corner: w before it, w2 after it.
+    A width that was typed comes from a tape measure; without one the width is the marked distance x k, an estimate."""
+    out = []
+    for i, d in enumerate((items if isinstance(items, list) else [])[:MAX_DOORS]):
+        if not isinstance(d, dict):
+            continue
+        kind = d.get("kind") if d.get("kind") in DOOR_KINDS else "door"
+        a, b = _point(d.get("a")), _point(d.get("b"))
+        if a is None or b is None or (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2 < 0.01:
+            a = b = None
+        w, h, w2 = (v if v is not None and 0.3 <= v <= 10 else None for v in (_num(d.get(x)) for x in ("w", "h", "w2")))
+        if (w is None and a is None) or (kind == "turn" and w2 is None):
+            continue
+        out.append({"id": C.item_id(d.get("id"), i), "kind": kind, "label": C.text(d.get("label"), 40), "w": w and round(w, 3),
+                    "h": h and round(h, 3), "w2": w2 and round(w2, 3) if kind == "turn" else None, "a": a, "b": b})
+    return out
+
+
+LISTS = {"measures": (clean_measures, MAX_MEASURES, "measurements"), "fits": (clean_fits, MAX_FITS, "furniture boxes"),
+         "doors": (clean_doors, MAX_DOORS, "doorways"), "pins": (clean_annotations, MAX_PINS, "pins")}
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
+def change_list(scan_id, name, op, item):
+    """One entry of a room's measures, fits, doors or pins: op "put" (new, or changed by its id) or "del". The rest of the list
+    is what is stored now, so two open tabs or people don't undo each other."""
+    me = C.require_user()
+    s = own_scan(scan_id, me)
+    if s is None:
+        return C.fail("You can only change your own scans.")
+    if name not in LISTS or op not in ("put", "del") or not isinstance(item, dict):
+        return C.fail("That can't be saved.")
+    clean, most, words = LISTS[name]
+    rows = clean(s["annotations"] if name == "pins" else extras_of(s).get(name))
+    if op == "del":
+        rows = [r for r in rows if r["id"] != item.get("id")]
+    else:
+        new = clean([dict(item, id=C.item_id(item.get("id"), 0) if item.get("id") else C.new_token(6))])
+        if not new:
+            return C.fail("Something is missing there. Please check it and try again.")
+        if any(r["id"] == new[0]["id"] for r in rows):
+            rows = [new[0] if r["id"] == new[0]["id"] else r for r in rows]
+        elif len(rows) >= most:
+            return C.fail("A room can keep up to %d %s. Delete one first." % (most, words))
+        else:
+            rows = rows + new
+    if name == "pins":
+        s["annotations"] = rows
+    elif not set_extras(s, **{name: rows}):
+        return C.fail(NEEDS_SCHEMA)
+    touch(s)
+    return C.ok(items=rows)
+
+
+NEEDS_SCHEMA = C.NEEDS_EXTRAS
+
+
+@anvil.server.callable(require_user=True)
+@tables.in_transaction
 def save_measures(scan_id, items):
     me = C.require_user()
     s = own_scan(scan_id, me)
@@ -550,6 +631,7 @@ def save_measures(scan_id, items):
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def save_fits(scan_id, items):
     me = C.require_user()
     s = own_scan(scan_id, me)
@@ -565,6 +647,7 @@ def save_fits(scan_id, items):
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def set_scale(scan_id, k, ref=None):
     """It's really...: every size of the current version x k (k = real / raw of the reference). The file stays as it is."""
     me = C.require_user()
@@ -590,6 +673,7 @@ def set_scale(scan_id, k, ref=None):
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def clear_scale(scan_id):
     """Undo the fix: back to the estimate (or to the phone height given at capture)."""
     me = C.require_user()
@@ -607,6 +691,7 @@ def clear_scale(scan_id):
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def save_annotations(scan_id, items):
     me = C.require_user()
     s = own_scan(scan_id, me)
@@ -619,6 +704,7 @@ def save_annotations(scan_id, items):
 
 # ----------------------------------------------------------------------------------------------- versions
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def set_current_version(scan_id, n):
     me = C.require_user()
     s = own_scan(scan_id, me)
@@ -634,6 +720,7 @@ def set_current_version(scan_id, n):
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def delete_version(scan_id, n):
     me = C.require_user()
     s = own_scan(scan_id, me)
@@ -644,6 +731,7 @@ def delete_version(scan_id, n):
         return C.ok(scan=detail(s, me))
     if s["current"] == v:
         return C.fail("That's the version in use. Switch to another one first.")
+    Privacy.forget_version(s, v["n"])
     v.delete()
     touch(s)
     return C.ok(scan=detail(s, me))
@@ -733,6 +821,20 @@ def assemble(key, parts, name):
     return C.blob("application/octet-stream", data, name)
 
 
+@tables.in_transaction
+def _carry(s, ex):
+    """What Studio moved along with the points. Without marks (an old open tab) a room that had some stays closed to visitors
+    until its owner looks again (Privacy.state = "redo")."""
+    parts = {"measures": clean_measures(ex.get("measures")), "fits": clean_fits(ex.get("fits"))}
+    if "doors" in ex:
+        parts["doors"] = clean_doors(ex["doors"])
+    if isinstance(ex.get("marks"), list):
+        b = Privacy.book(s)
+        b["v"][str(int(s["current"]["n"]))] = Privacy.clean_marks(ex["marks"])
+        parts["blur"] = b
+    set_extras(s, **parts)
+
+
 @anvil.server.callable(require_user=True)
 def upload_finish(target):
     """target: {scan_id (or none for an import), title, room, note, cloud: [key, parts], mesh: [key, parts] or None,
@@ -780,7 +882,7 @@ def upload_finish(target):
         s["scale_source"] = target["scale_source"]
     ex = target.get("extras")
     if isinstance(ex, dict):  # Studio carries saved measurements and furniture boxes through its edits
-        set_extras(s, measures=clean_measures(ex.get("measures")), fits=clean_fits(ex.get("fits")))
+        _carry(s, ex)
     s.update(status="ready", stage="", progress=1, thumb=None)
     touch(s)
     return C.ok(scan=detail(s, me))

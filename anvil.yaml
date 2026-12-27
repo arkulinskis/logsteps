@@ -311,6 +311,101 @@ db_schema:
     indexes: []
     server: full
     title: Lifetime purchases
+  pack_pics:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: pack
+      target: packs
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: idx
+      type: number
+    - admin_ui:
+        order: 2
+        width: 200
+      name: image
+      type: media
+    - admin_ui:
+        order: 3
+        width: 200
+      name: caption
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: looked
+      type: bool
+    - admin_ui:
+        order: 5
+        width: 200
+      name: n
+      type: number
+    - admin_ui:
+        order: 6
+        width: 200
+      name: key
+      type: string
+    - admin_ui:
+        order: 7
+        width: 200
+      name: created
+      type: datetime
+    indexes: []
+    server: full
+    title: Listing package pictures
+  packs:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: owner
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: scan
+      target: scans
+      type: link_single
+    - admin_ui:
+        order: 2
+        width: 200
+      name: token
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: shared
+      type: bool
+    - admin_ui:
+        order: 4
+        width: 200
+      name: title
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: notes
+      type: string
+    - admin_ui:
+        order: 6
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 7
+        width: 200
+      name: updated
+      type: datetime
+    indexes: []
+    server: full
+    title: Listing packages
   scan_frames:
     client: none
     columns:
@@ -335,6 +430,16 @@ db_schema:
         width: 200
       name: is_demo
       type: bool
+    - admin_ui:
+        order: 4
+        width: 200
+      name: safe
+      type: media
+    - admin_ui:
+        order: 5
+        width: 200
+      name: look
+      type: string
     indexes: []
     server: full
     title: Scan frames
@@ -407,6 +512,21 @@ db_schema:
         order: 12
         width: 200
       name: mini
+      type: media
+    - admin_ui:
+        order: 13
+        width: 200
+      name: safe_cloud
+      type: media
+    - admin_ui:
+        order: 14
+        width: 200
+      name: safe_mesh
+      type: media
+    - admin_ui:
+        order: 15
+        width: 200
+      name: safe_mini
       type: media
     indexes: []
     server: full
@@ -564,6 +684,94 @@ db_schema:
     indexes: []
     server: full
     title: Scans
+  things:
+    client: none
+    columns:
+    - admin_ui:
+        order: 0
+        width: 200
+      name: owner
+      target: users
+      type: link_single
+    - admin_ui:
+        order: 1
+        width: 200
+      name: scan
+      target: scans
+      type: link_single
+    - admin_ui:
+        order: 2
+        width: 200
+      name: token
+      type: string
+    - admin_ui:
+        order: 3
+        width: 200
+      name: name
+      type: string
+    - admin_ui:
+        order: 4
+        width: 200
+      name: place
+      type: string
+    - admin_ui:
+        order: 5
+        width: 200
+      name: value
+      type: number
+    - admin_ui:
+        order: 6
+        width: 200
+      name: currency
+      type: string
+    - admin_ui:
+        order: 7
+        width: 200
+      name: serial
+      type: string
+    - admin_ui:
+        order: 8
+        width: 200
+      name: bought
+      type: string
+    - admin_ui:
+        order: 9
+        width: 200
+      name: note
+      type: string
+    - admin_ui:
+        order: 10
+        width: 200
+      name: p
+      type: simpleObject
+    - admin_ui:
+        order: 11
+        width: 200
+      name: photo
+      type: media
+    - admin_ui:
+        order: 12
+        width: 200
+      name: receipt
+      type: media
+    - admin_ui:
+        order: 13
+        width: 200
+      name: receipt_name
+      type: string
+    - admin_ui:
+        order: 14
+        width: 200
+      name: created
+      type: datetime
+    - admin_ui:
+        order: 15
+        width: 200
+      name: updated
+      type: datetime
+    indexes: []
+    server: full
+    title: Belongings
   uploads:
     client: none
     columns:
@@ -764,13 +972,16 @@ native_deps:
 
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="s39d3vn" data-button="false" data-label="Submit feedback" async></script>
-    <link rel="stylesheet" href="_/theme/icons.css?v=dcbd2b1d57">
+    <link rel="stylesheet" href="_/theme/icons.css?v=b1b4edf965">
     <link rel="stylesheet" href="_/theme/app.css?v=7fa26e31c3">
-    <script src="_/theme/app-kit.js?v=8dc88407d9"></script>
-    <script src="_/theme/ls-kit.js?v=ab62f9397a"></script>
-    <script src="_/theme/ls-viewer.js?v=928ce9f217"></script>
+    <script src="_/theme/app-kit.js?v=cb64683f66"></script>
+    <script src="_/theme/ls-kit.js?v=18b2c1e853"></script>
+    <script src="_/theme/ls-viewer.js?v=8d446acb62"></script>
     <script src="_/theme/ls-cards.js?v=87dd4d52b1"></script>
-    <script src="_/theme/ls-screens.js?v=70b40665ab"></script>
+    <script src="_/theme/ls-tools.js?v=06219218e5"></script>
+    <script src="_/theme/ls-coach.js?v=bcfc993750"></script>
+    <script src="_/theme/ls-private.js?v=55ca70d518"></script>
+    <script src="_/theme/ls-screens.js?v=feb80a97b7"></script>
     <script src="_/theme/ls-plan.js?v=dfb665d535"></script>
     <script defer src="_/theme/ls-mini.js?v=f15c518b8b"></script>
     <script defer src="_/theme/ls-compare.js?v=ac8a10fcc4"></script>

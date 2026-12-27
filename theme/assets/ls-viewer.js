@@ -17,6 +17,7 @@
     return threeP;
   };
 
+  LS.newId = function () { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); };
   LS.webgl = function () {
     try { var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); }
     catch (e) { return false; }
@@ -529,7 +530,7 @@
     var g = new T.BufferGeometry().setFromPoints([a, b]);
     var line = new T.Line(g, new T.LineBasicMaterial({ color: 0xf4d35e, depthTest: false }));
     line.renderOrder = 9; this.helpers.add(line);
-    var label = document.createElement('div'); label.className = 'ls-measure'; label.textContent = LS.fmtLen(a.distanceTo(b) * this.k);
+    var label = document.createElement('div'); label.className = 'ls-measure'; label.textContent = LS.fmtPm(a.distanceTo(b) * this.k, this.src);
     this.overlay.appendChild(label);
     this.measures.push({ a: a, b: b, line: line, label: label, mid: a.clone().add(b).multiplyScalar(0.5) });
     if (this.onMeasure) this.onMeasure(a, b, a.distanceTo(b));
@@ -550,7 +551,7 @@
       });
       var label = document.createElement('div'); label.className = 'ls-measure saved';
       V.overlay.appendChild(label);
-      return { a: a, b: b, line: line, ends: ends, label: label, name: s.label || '', mid: a.clone().add(b).multiplyScalar(0.5) };
+      return { id: s.id, a: a, b: b, line: line, ends: ends, label: label, name: s.label || '', mid: a.clone().add(b).multiplyScalar(0.5) };
     });
     V._relabel();
   };
@@ -566,13 +567,14 @@
 
   Viewer.prototype._relabel = function () {
     var V = this;
-    V.measures.forEach(function (m) { m.label.textContent = LS.fmtLen(m.a.distanceTo(m.b) * V.k); });
+    V.measures.forEach(function (m) { m.label.textContent = LS.fmtPm(m.a.distanceTo(m.b) * V.k, V.src); });
     V.saved.forEach(function (m) {
-      var len = LS.fmtLen(m.a.distanceTo(m.b) * V.k);
+      var len = LS.fmtPm(m.a.distanceTo(m.b) * V.k, V.src);
       m.label.textContent = m.name ? m.name + ' · ' + len : len;
     });
     V.fits.forEach(function (f) { V._fitLabel(f); });
     if (V.sel) V._drawGaps(V.sel);
+    V._doorWords();
     if (V.onRelabel) V.onRelabel();
     V.needs = true;
   };
@@ -593,8 +595,9 @@
   /* --------------------------------------------------- "Will it fit?" furniture boxes
      spec: {label, w, d, h} in real metres, plus x, z (on the floor, file coordinates), a (turn in degrees) and kept.
      A box is drawn at its real size / k, so a 2 m sofa stays 2 m when the size fix changes. checkFit counts the points
-     inside the box (shrunk by 2 cm, ignoring the floor) and finds the nearest point beyond each side. */
-  var FIT_OK = 0x4f7f6a, FIT_BAD = 0xc2522b;
+     inside the box (shrunk by 2 cm, ignoring the floor) and finds the nearest point beyond each side.
+     f.state: "ok" | "tight" (within what the scan can be wrong by, LS.tol) | "bad". */
+  var FIT_OK = 0x4f7f6a, FIT_BAD = 0xc2522b, FIT_TIGHT = 0xb8862b;
   function rayFrom(V, cx, cy) {
     var T = THREE, r = V.renderer.domElement.getBoundingClientRect(), rc = new T.Raycaster();
     rc.setFromCamera(new T.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), V.active);
@@ -645,7 +648,7 @@
     V.fitGroup.add(group);
     var label = document.createElement('div');
     V.overlay.appendChild(label);
-    var f = { spec: { label: String(spec.label || 'Box').slice(0, 40), w: +spec.w, d: +spec.d, h: +spec.h }, group: group, mesh: mesh,
+    var f = { id: spec.id || '', spec: { label: String(spec.label || 'Box').slice(0, 40), w: +spec.w, d: +spec.d, h: +spec.h }, group: group, mesh: mesh,
               edges: edges, label: label, kept: !!spec.kept, clear: true, gaps: {}, gapLines: null, gapLabels: [] };
     label.addEventListener('click', function (e) { e.stopPropagation(); V.selectFit(f); });
     V.fits.push(f);
@@ -661,7 +664,7 @@
     this.needs = true;
   };
   Viewer.prototype._fitLabel = function (f) {
-    f.label.className = 'ls-fit ' + (f.clear ? 'ok' : 'bad') + (f === this.sel ? ' sel' : '');
+    f.label.className = 'ls-fit ' + f.state + (f === this.sel ? ' sel' : '');
     f.label.innerHTML = '<b>' + UI.esc(f.spec.label) + '</b><span>' + UI.esc(LS.fmtBox(f.spec.w, f.spec.d)) + '</span>';
   };
   Viewer.prototype.checkFit = function (f) {
@@ -671,21 +674,29 @@
     var m = 0.02 / k, reach = 4 / k, th = f.group.rotation.y, c = Math.cos(th), s = Math.sin(th);
     var cx = f.group.position.x, cz = f.group.position.z;
     var p = l.geom.attributes.position.array, n = l.geom.attributes.position.count, step = n > 300000 ? Math.ceil(n / 300000) : 1;
+    var tw = LS.tol(f.spec.w, V.src) / k / 2, td = LS.tol(f.spec.d, V.src) / k / 2, th2 = LS.tol(f.spec.h, V.src) / k, core = 0, over = 0;
     var inside = 0, seen = 0, best = { '+x': [], '-x': [], '+z': [], '-z': [] };
     for (var i = 0; i < n; i += step) {
       seen++;
       var y = p[i * 3 + 1];
-      if (y < lo || y > hi) continue;
+      if (y < lo || y > hi + th2) continue;
       var dx = p[i * 3] - cx, dz = p[i * 3 + 2] - cz, lx = dx * c - dz * s, lz = dx * s + dz * c, ax = Math.abs(lx), az = Math.abs(lz);
-      if (ax < hw - m && az < hd - m) { inside++; continue; }
+      if (y > hi) { if (ax < hw - m && az < hd - m) over++; continue; }
+      if (ax < hw - m && az < hd - m) { inside++; if (ax < hw - Math.max(m, tw) && az < hd - Math.max(m, td) && y < hi - th2) core++; continue; }
       if (az < hd - m && ax < hw + reach) push3(best[lx > 0 ? '+x' : '-x'], ax - hw);
       else if (ax < hw - m && az < hd + reach) push3(best[lz > 0 ? '+z' : '-z'], az - hd);
     }
     f.inside = inside;
-    f.clear = inside < Math.max(12, seen * 0.0004);  /* a few stray points don't count; a wall or a table does */
+    var few = Math.max(12, seen * 0.0004);
+    f.clear = inside < few;  /* a few stray points don't count; a wall or a table does */
     f.gaps = {};
     Object.keys(best).forEach(function (key) { var a = best[key]; if (a.length >= 3) f.gaps[key] = Math.max(0, a[2]); });
-    var col = f.clear ? FIT_OK : FIT_BAD;
+    var snug = [['+x', '-x', hw], ['+z', '-z', hd]].some(function (a) {   /* free width on this line against how wrong it can be */
+      if (f.gaps[a[0]] == null || f.gaps[a[1]] == null) return false;
+      var room = (f.gaps[a[0]] + f.gaps[a[1]]) * k; return room < LS.tol(a[2] * 2 * k + room, V.src);
+    });
+    f.state = f.clear ? (snug || over >= few ? 'tight' : 'ok') : core < few ? 'tight' : 'bad';
+    var col = f.state === 'ok' ? FIT_OK : f.state === 'tight' ? FIT_TIGHT : FIT_BAD;
     f.mesh.material.color.setHex(col); f.edges.material.color.setHex(col);
     V._fitLabel(f);
     if (V.sel === f) V._drawGaps(f);
@@ -741,7 +752,7 @@
   Viewer.prototype._fitChanged = function (f, final) { if (this.onFitChange) this.onFitChange(f, final); };
   Viewer.prototype.fitSpec = function (f) {
     var deg = Math.round(f.group.rotation.y * 180 / Math.PI * 10) / 10;
-    return { label: f.spec.label, w: f.spec.w, d: f.spec.d, h: f.spec.h, x: Math.round(f.group.position.x * 10000) / 10000,
+    return { id: f.id || undefined, label: f.spec.label, w: f.spec.w, d: f.spec.d, h: f.spec.h, x: Math.round(f.group.position.x * 10000) / 10000,
              z: Math.round(f.group.position.z * 10000) / 10000, a: ((deg % 360) + 360) % 360, kept: f.kept, clear: f.clear };
   };
   Viewer.prototype.getFits = function (keptOnly) {
@@ -787,6 +798,7 @@
     }
     V.measures.forEach(function (m) { at(m.label, m.mid); });
     V.saved.forEach(function (m) { at(m.label, m.mid); });
+    (V.doors || []).forEach(function (d) { at(d.label, d.mid, true); });
     var top = new THREE.Vector3();
     V.fits.forEach(function (f) {
       f.group.updateMatrixWorld();
@@ -910,7 +922,7 @@
   Viewer.prototype.render = function () { this._paint(); this._place(); };
 
   /* A picture of the current view (or the standard 3/4 view for thumbnails) */
-  Viewer.prototype.snapshot = function (w, h, standard, type) {
+  Viewer.prototype.snapshot = function (w, h, standard, type, quality, into) {
     var V = this, T = THREE;
     var oldSize = V.renderer.getSize(new T.Vector2()), oldPR = V.renderer.getPixelRatio();
     var saved = standard ? { pos: V.camera.position.clone(), q: V.camera.quaternion.clone(), tgt: V.controls.target.clone(), mode: V.state.mode, cut: V.state.cut } : null;
@@ -922,7 +934,8 @@
     V.renderer.setPixelRatio(1); V.renderer.setSize(w, h, false);
     V.camera.aspect = w / h; V.camera.updateProjectionMatrix();
     V._paint();
-    var url = V.renderer.domElement.toDataURL(type || 'image/jpeg', 0.84);
+    var url = '';
+    if (into) into.drawImage(V.renderer.domElement, 0, 0, w, h); else url = V.renderer.domElement.toDataURL(type || 'image/jpeg', quality || 0.84);
     V.renderer.setPixelRatio(oldPR); V.renderer.setSize(oldSize.x, oldSize.y, false);
     if (standard) {
       V.grid.visible = true; if (V.pathLine) V.pathLine.visible = !!V.showPath;
@@ -938,6 +951,7 @@
     var V = this;
     V.alive = false;
     if (V._unsubUnits) V._unsubUnits();
+    V.gone = true;
     V.fits.forEach(function (f) { f.label.remove(); f.gapLabels.forEach(function (g) { g.el.remove(); }); });
     window.removeEventListener('keydown', V._kd); window.removeEventListener('keyup', V._ku);
     if (V.ro) V.ro.disconnect(); else window.removeEventListener('resize', V._resize);
@@ -980,6 +994,7 @@
       return Promise.all(jobs);
     }).then(function (g) {
       var v = new LS.Viewer(el, { path: scan.path, background: cssVar('--c-stage', '#2a231e') });
+      v.src = scan.scale_source || 'estimated';
       v.setModel(g[0], g[1]);
       v.setPath(scan.path || []);
       if (scan.annotations) v.setPins(scan.annotations, opts.onPin);
@@ -987,6 +1002,9 @@
         v.setScale(scan.scale_k || 1);
         v.setMeasures(scan.measures || []);
         v.setFits(scan.fits || []);
+        v.setDoors(scan.doors || []);
+        var marks = scan.smear || (scan.blur && scan.blur.marks) || [];
+        if (marks.length && opts.blur !== false) v.blur(marks);
       }
       v.fit();
       load.done();
@@ -1015,7 +1033,7 @@
     var mbox = host.querySelector('[data-mbox]'), fbox = host.querySelector('[data-fitbox]'), last = null, saveT = null;
 
     /* ---- the measure bar: "2.14 m · Save · It's really…" after two taps */
-    function mlen() { return last ? LS.fmtLen(last.raw * v.k) : ''; }
+    function mlen() { return last ? LS.fmtPm(last.raw * v.k, v.src) : ''; }
     function measureBar() {
       if (!last) { mbox.innerHTML = ''; return; }
       mbox.innerHTML = '<div class="ls-mbar" role="status"><span class="ls-mlen" data-mlen>' + esc(mlen()) + '</span><span class="grow"></span>' +
@@ -1052,15 +1070,17 @@
     });
 
     /* ---- the fit bar: the chosen furniture box (turn, keep, remove) */
-    function saveFits() {
+    function saveFits(f) {
       if (!opts.onFits) return;
       clearTimeout(saveT);
-      saveT = setTimeout(function () { opts.onFits(JSON.stringify(v.getFits(true))); }, 400);
+      saveT = setTimeout(function () { opts.onFits('put', JSON.stringify(v.fitSpec(f))); }, 400);
     }
     function drawFitBar(f) {
       if (!f) { fbox.innerHTML = ''; return; }
-      fbox.innerHTML = '<div class="ls-fbar ' + (f.clear ? 'ok' : 'bad') + '" role="status">' +
-        '<span class="ls-fstate">' + (f.clear ? ic('check') + 'Fits here' : ic('info') + 'Touches something') + '</span>' +
+      var way = v.doorList && v.doorList.length ? JSON.parse(LS.wayIn(JSON.stringify(f.spec), JSON.stringify(v.doorList), v.k, v.src)).verdict : '';
+      fbox.innerHTML = '<div class="ls-fbar ' + f.state + '" role="status">' +
+        '<span class="ls-fstate">' + (f.state === 'ok' ? ic('check') + 'Fits here' : ic('info') + (f.state === 'tight' ? 'Tight: measure this by hand' : 'Touches something')) + '</span>' +
+        (opts.onWay ? '<button class="ui-btn sm" data-fway>' + ic('door') + (way === 'ok' ? 'Gets in' : way === 'tight' ? 'Way in: tight' : way === 'no' ? 'Doesn\'t get in' : 'Does it get in?') + '</button>' : '') +
         '<span class="ls-fname"><b>' + esc(f.spec.label) + '</b> <span>' + esc(LS.fmtBox(f.spec.w, f.spec.d, f.spec.h)) + '</span></span>' +
         '<span class="grow"></span>' +
         '<button class="ui-btn sm icon" data-frot="-15" aria-label="Turn 15° to the left" title="Turn 15° to the left"><span class="ls-flip">' + ic('rotate') + '</span></button>' +
@@ -1072,14 +1092,15 @@
         '<button class="ui-btn sm ghost" data-fdone>Done</button></div>';
     }
     v.onFitSelect = drawFitBar;
-    v.onFitChange = function (f, final) { if (f === v.sel) drawFitBar(f); if (final && f.kept) saveFits(); };
+    v.onFitChange = function (f, final) { if (f === v.sel) drawFitBar(f); if (final && f.kept) saveFits(f); };
     fbox.addEventListener('click', function (e) {
       var f = v.sel;
       if (!f) return;
       var rot = e.target.closest('[data-frot]');
       if (rot) { v.rotateFit(f, +rot.getAttribute('data-frot')); return; }
-      if (e.target.closest('[data-fkeep]')) { f.kept = true; drawFitBar(f); saveFits(); UI.toast('Kept. It shows on the share link and the floor plan.', 'ok'); return; }
-      if (e.target.closest('[data-fdel]')) { var was = f.kept; v.removeFit(f); if (was) saveFits(); return; }
+      if (e.target.closest('[data-fkeep]')) { f.kept = true; f.id = f.id || LS.newId(); drawFitBar(f); saveFits(f); UI.toast('Kept. It shows on the share link and the floor plan.', 'ok'); return; }
+      if (e.target.closest('[data-fdel]')) { var was = f.kept; clearTimeout(saveT); v.removeFit(f); if (was && opts.onFits) opts.onFits('del', JSON.stringify(v.fitSpec(f))); return; }
+      if (e.target.closest('[data-fway]')) { opts.onWay(JSON.stringify(f.spec)); return; }
       if (e.target.closest('[data-fdone]')) v.selectFit(null);
     });
 

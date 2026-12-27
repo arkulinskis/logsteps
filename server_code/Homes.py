@@ -11,11 +11,12 @@ Files.py asks shows() on every download, so switching off works at once.
 """
 import anvil.server
 import anvil.tables as tables
-from anvil.tables import app_tables
+from anvil.tables import TransactionConflict, app_tables
 
 from . import common as C
 from . import DemoScenes
 from . import Lifetime
+from . import Privacy
 from . import Scans
 
 FREE_HOMES, FREE_ROOMS, FREE_COMPARES = 1, 3, 1
@@ -29,6 +30,8 @@ def _table(name):
         t = getattr(app_tables, name)
         len(t.search(token="-"))
         return t
+    except TransactionConflict:
+        raise
     except Exception as e:
         print("table %s not ready: %r" % (name, e))
         return None
@@ -77,7 +80,11 @@ def shows(scope, scan):
 
 
 def forget(scan):
-    """A scan is being deleted: take it out of its owner's homes, and delete before-and-afters that used it."""
+    """A scan is being deleted: take it out of its owner's homes, and delete before-and-afters and the package that used it.
+    What was tagged in it stays on the owner's inventory."""
+    from . import Packs, Things
+    Packs.forget(scan)
+    Things.forget(scan)
     homes, compares = _table("homes"), _table("compares")
     if homes is not None:
         for h in homes.search(owner=scan["owner"]):
@@ -93,6 +100,7 @@ def forget(scan):
 def _room(e, s, me, scope):
     c = Scans.card(s, me, scope)
     c.update({"x": _f(e.get("x")), "z": _f(e.get("z")), "a": _f(e.get("a"), 360), "show": bool(e.get("show", True))})
+    c["doors"] = [d for d in Scans.clean_doors(Scans.extras_of(s).get("doors")) if d["a"]]   # rooms are joined at these
     if scope != "o":
         c.update({"id": c["token"], "visibility": "", "hearts": 0, "views": 0})
     return c
@@ -100,7 +108,8 @@ def _room(e, s, me, scope):
 
 def home_dict(h, me, owner):
     scope = "o" if owner else "h-" + h["token"]
-    rooms = [_room(e, s, me, scope) for e, s in _rooms(h) if owner or e.get("show", True)]
+    rooms = [_room(e, s, me, scope) for e, s in _rooms(h)
+             if owner or (e.get("show", True) and Privacy.visible(s))]
     out = {"title": h["title"], "notes": h["notes"] or "", "token": h["token"], "shared": bool(h["shared"]), "rooms": rooms,
            "can_edit": owner, "author": C.public_name(h["owner"]), "updated": C.iso(h["updated"]), "brand": brand_of(h["owner"])}
     if owner:
@@ -108,7 +117,7 @@ def home_dict(h, me, owner):
     return out
 
 
-SIDE = ("title", "created", "size", "area", "points", "scale_k", "scale_source", "scale_ref", "model", "path", "thumb", "mini")
+SIDE = ("title", "created", "size", "area", "points", "scale_k", "scale_source", "scale_ref", "model", "path", "thumb", "mini", "smear", "blur")
 
 
 def _side(s, me, scope):
@@ -132,13 +141,17 @@ def compare_dict(c, me, owner):
 
 
 # ------------------------------------------------------------------------------------------------ the built-in examples
+EXAMPLE_DOORS = [{"id": "d1", "kind": "door", "label": "Front door", "w": 0.8, "h": 2.03, "w2": None, "a": None, "b": None},
+                 {"id": "d2", "kind": "turn", "label": "Hallway corner", "w": 1.05, "h": 2.4, "w2": 0.95, "a": None, "b": None}]
+
+
 def example_scan(slug):
     """An example room as detail() would give it. Computer-made (tools/make_demo_scans.py), and labelled so on the page."""
     i = DemoScenes.SCENES[slug]
     w, d, h = i["size"]
     return {"id": "example-" + slug, "token": "example-" + slug, "title": i["title"], "room": i["room"], "status": "ready",
             "room_label": C.ROOMS.get(i["room"], "Other"), "notes": i["notes"], "size": [w, d, h], "area": round(w * d, 1),
-            "points": i["points"], "path": i["path"], "annotations": [], "measures": [], "fits": [], "scale_k": 1.0,
+            "points": i["points"], "path": i["path"], "annotations": [], "measures": [], "fits": [], "doors": EXAMPLE_DOORS if slug == "loft" else [], "scale_k": 1.0,
             "scale_source": "demo", "scale_ref": None, "can_edit": False, "frames_url": None, "demo": True, "created": None,
             "thumb": "_/theme/demo-%s.jpg" % slug, "mini": "_/theme/demo-%s-mini.bin" % slug, "author": "Logsteps",
             "model": {"cloud": "_/theme/demo-%s.ply" % slug, "mesh": None, "n": 1, "stats": {"points": i["points"], "size": [w, d, h]}}}
@@ -195,8 +208,10 @@ def get_homes():
 
 # ------------------------------------------------------------------------------------------------ homes
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def create_home(title, scan_ids=None):
     me = C.require_user()
+    C.lock(me)
     t = _table("homes")
     if t is None:
         return C.fail(NEEDS_SCHEMA)
@@ -263,16 +278,18 @@ def get_home_room(token, scan_token):
         home = example_home()
         return C.ok(scan=example_scan(slug), home=home["title"], rooms=[{"id": r["id"], "title": r["title"]} for r in home["rooms"]])
     h = _by_token("homes", token)
-    shown = [s for e, s in _rooms(h) if e.get("show", True)] if h is not None else []
+    shown = [s for e, s in _rooms(h) if e.get("show", True) and Privacy.visible(s)] if h is not None else []
     for s in shown:
         if s["token"] == scan_token:
             d = Scans.detail(s, C.me(), shared=True, scope="h-" + token)
+            d["agent"] = agent_of(s)
             d.update({"id": s["token"], "can_edit": False, "visibility": "", "hearts": 0, "views": 0})
             return C.ok(scan=d, home=h["title"], rooms=[{"id": r["token"], "title": r["title"]} for r in shown])
     return C.fail("This room isn't shared (any more).")
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def update_home(home_id, changes):
     """changes: title, notes, shared, place {scan id: {x, z, a}}, show {scan id: bool}, add (scan id), remove (scan id).
     Places are merged into what is stored now, so a second open tab can't bring back or lose a room."""
@@ -299,8 +316,8 @@ def update_home(home_id, changes):
     rooms = [dict(e) for e in h["rooms"] or []]
     if changes.get("remove"):
         rooms = [e for e in rooms if e.get("scan") != changes["remove"]]
-    place: dict = changes["place"] if isinstance(changes.get("place"), dict) else {}
-    show: dict = changes["show"] if isinstance(changes.get("show"), dict) else {}
+    place = changes["place"] if isinstance(changes.get("place"), dict) else {}
+    show = changes["show"] if isinstance(changes.get("show"), dict) else {}
     for e in rooms:
         p = place.get(e.get("scan"))
         if isinstance(p, dict):
@@ -317,8 +334,10 @@ def update_home(home_id, changes):
 
 # ------------------------------------------------------------------------------------------------ before and after
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def create_compare(before_id, after_id, title=""):
     me = C.require_user()
+    C.lock(me)
     t = _table("compares")
     if t is None:
         return C.fail(NEEDS_SCHEMA)
@@ -356,10 +375,13 @@ def get_shared_compare(token):
     c = _by_token("compares", token)
     if not _whole(c):
         return C.fail("This before and after isn't shared (any more), or the link is wrong.")
+    if not Privacy.visible(c["before"]) or not Privacy.visible(c["after"]):
+        return C.fail(Privacy.CHECKING)
     return C.ok(pair=compare_dict(c, C.me(), False))
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def update_compare(compare_id, changes):
     """changes: title, notes, shared, names [{kind, c, name, out}], align {a, x, z, y, k} (or None: line up automatically again), swap (True)."""
     me = C.require_user()
@@ -399,6 +421,7 @@ def _names(entries):
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def renew_link(kind, row_id):
     """A new link for a home or a before and after; the old one stops working."""
     me = C.require_user()
@@ -410,6 +433,7 @@ def renew_link(kind, row_id):
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def delete_group(kind, row_id):
     """Delete a home or a before and after. The rooms themselves stay."""
     me = C.require_user()
@@ -423,6 +447,8 @@ def delete_group(kind, row_id):
 def _brand(user):
     try:
         b = user["brand"] if user is not None else None
+    except TransactionConflict:
+        raise
     except Exception as e:  # column not in the database yet
         print("brand not read: %r" % (e,))
         return None
@@ -437,27 +463,68 @@ def brand_of(owner):
 
 @anvil.server.callable(require_user=True)
 def get_brand():
-    return {"brand": _brand(C.require_user())}
+    me = C.require_user()
+    return {"brand": _brand(me), "sheets": Lifetime.unlocked(me)}
+
+
+def phone(value):
+    """A phone number as it was typed, if it is one: digits, spaces, + ( ) - . and 5 to 15 digits. Else ""."""
+    import re
+    p = C.text(value, 30)
+    return p if re.match(r"^\+?[0-9 ().-]+$", p) and 5 <= len(re.sub(r"[^0-9]", "", p)) <= 15 else ""
+
+
+def agent_of(scan):
+    """The owner's card on a shared room, when they ticked it for this room: {name, line, logo, photo, phone, listing, host}."""
+    share = Scans.share_of(scan)
+    b = _brand(scan["owner"]) if share["agent"] else None
+    if not b:
+        return None
+    link = C.web_link(share["listing"]) or ""
+    return {"name": b["name"], "line": b.get("line") or "", "logo": b.get("logo") or "", "photo": b.get("photo") or "",
+            "phone": phone(b.get("phone")), "listing": link, "host": link.split("/")[2].replace("www.", "", 1) if link else ""}
+
+
+def may_show_card(scan, me):
+    """Inside update_scan's transaction: the card is free on one room, on more with lifetime access. An error or None."""
+    if not _brand(scan["owner"]):
+        return C.fail("Fill in your card first: your name, photo and number.")
+    if scan["owner"] != me:
+        return C.fail("Only the owner can put their card on a room.")
+    C.lock(me)
+    if Lifetime.unlocked(me):
+        return None
+    for s in app_tables.scans.search(owner=me):
+        if s != scan and Scans.share_of(s)["agent"]:
+            return dict(C.fail("Your card is free on one room. It's on \"%s\" now. More rooms are part of lifetime access." % s["title"]), locked=True)
+    return None
 
 
 @anvil.server.callable(require_user=True)
+@tables.in_transaction
 def save_brand(brand):
-    """brand: {name, line, logo (a small PNG or JPEG data URL, or "")}, or None to remove it."""
+    """brand: {name, line, logo, photo (small PNG or JPEG data URLs, or ""), phone}, or None to remove it. Saving is free: it is the
+    card on a shared room (agent_of). On printed sheets it shows with lifetime access (brand_of)."""
     me = C.require_user()
     clean = None
     if isinstance(brand, dict) and C.text(brand.get("name"), 60):
-        if not Lifetime.unlocked(me):
-            return dict(C.fail(Lifetime.LOCKED_MESSAGE), locked=True)
-        logo = brand.get("logo") or ""
-        if logo:
-            data = C.b64bytes(logo, 80 * 1024)
-            png = data is not None and data.startswith(b"\x89PNG")
-            if data is None or not (png or data.startswith(b"\xff\xd8")):
-                return C.fail("Use a PNG or JPEG logo.")
-            logo = "data:image/%s;base64,%s" % ("png" if png else "jpeg", str(logo).split(",", 1)[-1])
-        clean = {"name": C.text(brand["name"], 60), "line": C.text(brand.get("line"), 80), "logo": logo}
+        pics = {}
+        for what in ("logo", "photo"):
+            pics[what] = raw = brand.get(what) or ""
+            if raw:
+                data = C.b64bytes(raw, 80 * 1024)
+                png = data is not None and data.startswith(b"\x89PNG")
+                if data is None or not (png or data.startswith(b"\xff\xd8")):
+                    return C.fail("Use a PNG or JPEG %s." % what)
+                pics[what] = "data:image/%s;base64,%s" % ("png" if png else "jpeg", str(raw).split(",", 1)[-1])
+        if brand.get("phone") and not phone(brand["phone"]):
+            return C.fail("That phone number doesn't look right. Use digits, spaces and +.")
+        clean = {"name": C.text(brand["name"], 60), "line": C.text(brand.get("line"), 80), "logo": pics["logo"],
+                 "photo": pics["photo"], "phone": phone(brand.get("phone"))}
     try:
         me["brand"] = clean
+    except TransactionConflict:
+        raise
     except Exception as e:
         print("brand not saved: %r" % (e,))
         return C.fail(NEEDS_SCHEMA)

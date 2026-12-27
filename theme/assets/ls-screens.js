@@ -42,7 +42,7 @@
     var a = analyse(src), self = this;
     self.sharps.push(a.sharp); if (self.sharps.length > 15) self.sharps.shift();
     var level = median(self.sharps), ok = a.sharp >= Math.max(level * 0.45, 4);
-    var verdict = { sharp: Math.min(1, a.sharp / Math.max(level * 1.4, 1)), dark: a.bright < 28 };
+    var verdict = { sharp: Math.min(1, a.sharp / Math.max(level * 1.4, 1)), gray: a.gray, bright: a.bright };
     if (!ok) { self.blurry++; verdict.skip = 'blur'; return verdict; }
     if (diff(a.gray, self.last) < 2.2 && t - self.lastT < 2000) { self.still++; verdict.skip = 'still'; return verdict; }
     var s = LONG / Math.max(w, h), cw = Math.round(w * s), ch = Math.round(h * s);
@@ -74,6 +74,7 @@
   }
 
   /* ---------------------------------------------------------- the page */
+  LS.Keeper = Keeper;   /* tools/ui/coach_lab.js measures with the same frame keeper */
   UI.page('capture', { title: 'New scan', nav: 'Scan', icon: 'camera', auth: 'user', order: 20 }, function (view, ctx) {
     var method = ['video', 'import'].indexOf(ctx.args[0]) >= 0 ? ctx.args[0] : 'camera';
     var opts = { title: '', room: 'living', quality: 'balanced', mesh: true };
@@ -93,11 +94,11 @@
         '<p class="muted" style="margin-top:6px">Walk around it slowly with your phone. A scan computer turns your walk into 3D.</p>' +
         '<div class="cp-methods">' +
         '<button class="cp-method' + (method === 'camera' ? ' on' : '') + '" data-method="camera"><span class="cp-ic">' + UI.icon('camera') + '</span>' + (phone ? '<span class="ui-badge brand">Best</span>' : '') +
-        '<b>Walk with the camera</b><span>A guided walk: we keep the sharp frames and tell you when to slow down.</span></button>' +
+        '<b>Walk with the camera</b><span>A guided walk: a coach watches your pace and the light, and checks the walk before you send it.</span></button>' +
         '<button class="cp-method' + (method === 'video' ? ' on' : '') + '" data-method="video"><span class="cp-ic">' + UI.icon('video') + '</span><b>Upload a video</b><span>Already filmed the room? We take the frames from it.</span></button>' +
         '<button class="cp-method' + (method === 'import' ? ' on' : '') + '" data-method="import"><span class="cp-ic">' + UI.icon('upload') + '</span><b>Import a 3D file</b><span>A PLY or GLB from another scanning app.</span></button></div>' +
         (method === 'import' ? importForm() : walkForm(phone)) + '</div>';
-      if (method === 'import') wireImport();
+      if (method === 'import') wireImport(); else estimate(150);
     }
     function walkForm(phone) {
       return '<form class="ui-card cp-form" data-setup>' +
@@ -108,6 +109,7 @@
         heightField() +
         (method === 'video' ? '<label class="cp-drop wide" data-videodrop>' + UI.icon('video') + '<b>Choose a video of the room</b><span>MP4 or MOV, up to 2 minutes is plenty</span><input type="file" accept="video/*" data-videofile></label>'
           : (!phone ? '<div class="ui-note wide cp-note">' + UI.icon('info') + '<div>The camera works best on a phone. On this computer you can still use a webcam, or <a href="#capture/video" data-go="capture/video">upload a video</a> you took with your phone.</div></div>' : '')) +
+        '<p class="small muted wide" data-est aria-live="polite"></p>' +
         '<div class="cp-go wide"><a class="ui-btn ghost" href="#home" data-go="home">Cancel</a>' +
         (method === 'camera' ? '<button class="ui-btn primary lg" type="submit">' + UI.icon('camera') + 'Open the camera</button>' : '') + '</div></form>';
     }
@@ -152,75 +154,78 @@
       try { if (h) localStorage.setItem('ls.height', String(Math.round(h * 1000) / 1000)); } catch (e) { /* private window */ }
       opts.held = h ? Math.round(h * CHEST * 1000) / 1000 : null;
     }
-    function openCamera() {
-      readForm();
+    function readFinal() { var f = view.querySelector('[data-final]'); if (f) { var v = UI.formData(f); opts.title = v.title; opts.quality = v.quality; } }
+    function openCamera(part) {
+      if (!part) readForm();
       var fake = /[?&]fakecam=1/.test(location.search) || window.LS_FAKE_CAMERA;
       var get = fake ? fakeStream() : (navigator.mediaDevices && navigator.mediaDevices.getUserMedia
         ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
         : Promise.reject(new Error('This browser can\'t use the camera.')));
-      return get.then(function (s) { stream = s; cameraScreen(); }, function (err) {
+      return get.then(function (s) { stream = s; cameraScreen(part); }, function (err) {
         var msg = /denied|not allowed|permission/i.test(err && (err.name + err.message)) ? 'Camera access was blocked. Allow the camera for this site in your browser settings, then try again.'
           : (err && err.message) || 'The camera didn\'t start.';
         UI.modal('<h2>No camera</h2><p class="muted">' + esc(msg) + '</p><div class="ui-row end"><a class="ui-btn" href="#capture/video" data-go="capture/video" data-close>Upload a video instead</a>' +
           '<button class="ui-btn primary" data-close>OK</button></div>');
       });
     }
-    function cameraScreen() {
+    /* part = {a, b, main}: walk only the frames a..b of the first walk again, with its last good picture laid over the camera */
+    function cameraScreen(part) {
       keeper = new Keeper();
       var el = document.createElement('div');
       el.className = 'ui cp-cam';
       el.innerHTML = '<video playsinline muted autoplay></video>' +
         '<div class="top"><button class="x" data-camx aria-label="Close the camera">' + UI.icon('x') + '</button><span class="cp-chip" data-time>0:00</span><span class="cp-chip" data-count>' + UI.icon('image') + '0</span>' +
         '<span class="ui-spacer"></span><span class="cp-chip">' + esc(opts.title || LS.ROOMS[opts.room]) + '</span></div>' +
+        (part ? '<img class="cp-ghost" alt="" src="' + part.main.frames[part.a] + '">' : '') +
         '<div class="cp-mid"><div class="cp-frame" data-frame></div><div class="cp-msg" data-msg style="opacity:0"></div></div>' +
         '<div class="bot"><div class="cp-side"><div class="cp-ring" data-ring>' + ringSvg([]) + '<b data-cov>0%</b></div>coverage</div>' +
         '<button class="cp-rec" data-rec aria-label="Start recording"><i></i></button>' +
         '<div class="cp-side"><div class="cp-sharp"><i data-sharp style="width:0"></i></div><span data-sharplbl>sharpness</span></div></div>' +
-        '<div class="cp-start" data-startbox><div><h2>Ready when you are</h2><ol>' +
-        '<li>Stand in a corner, phone at chest height' + (opts.held ? ' (about ' + esc(LS.fmtLen(opts.held)) + ' up)' : '') + '.</li><li>Press the red button and walk slowly along the walls.</li>' +
-        '<li>Tilt up and down now and then to catch the floor and ceiling.</li><li>Finish where you started, then press stop.</li></ol>' +
+        '<div class="cp-start" data-startbox><div>' + (part
+          ? '<h2>Walk this part again</h2><div class="cp-two"><figure><img alt="Where to start" src="' + part.main.frames[part.a] + '"><figcaption>Start where you see this</figcaption></figure><figure><img alt="Where to stop" src="' + part.main.frames[Math.min(part.main.frames.length - 1, part.b + 1)] + '"><figcaption>Stop when you see this</figcaption></figure></div><p>The first picture stays faintly over the camera to help you line up.</p>'
+          : '<h2>Ready when you are</h2><ol><li>Stand in a corner, phone at chest height' + (opts.held ? ' (about ' + esc(LS.fmtLen(opts.held)) + ' up)' : '') + '.</li><li>Press the red button and walk slowly along the walls.</li>' +
+            '<li>Tilt up and down now and then to catch the floor and ceiling.</li><li>Finish where you started, then press stop.</li></ol>') +
+        '<p class="cp-phone" data-phone></p><div class="cp-hints"><label><span>Hints</span><select data-csound><option value="">On the screen only</option><option value="tone">With a soft tone</option>' + (LS.coachVoice.voice() ? '<option value="voice">Spoken by this phone</option>' : '') + '</select></label>' +
+        (navigator.vibrate ? '<label class="ui-check"><input type="checkbox" data-cbuzz' + (LS.coachVoice.get('buzz') ? ' checked' : '') + '><span>Buzz too</span></label>' : '') + '</div>' +
         '<button class="ui-btn lg" data-begin>' + UI.icon('camera') + 'I\'m ready</button></div></div>';
       document.body.appendChild(el);
       document.documentElement.classList.add('ui-modal-open');
+      el.querySelector('[data-csound]').value = LS.coachVoice.get('sound'); phoneState(el.querySelector('[data-phone]'));
       var video = el.querySelector('video');
       video.srcObject = stream;
       video.play().catch(function () {});
-      var rec = false, t0 = 0, tick = null, sectors = {}, gotHeading = false, lastMsg = 0, gyro = 0;
-      function say(text, warn) {
-        var m = el.querySelector('[data-msg]'); m.textContent = text; m.className = 'cp-msg' + (warn ? ' warn' : ''); m.style.opacity = 1;
-        lastMsg = Date.now(); setTimeout(function () { if (Date.now() - lastMsg >= 1900) m.style.opacity = 0; }, 2000);
+      var rec = false, t0 = 0, tick = null, coach = new LS.Coach(), motion = { rate: 0, heading: null, pitch: null }, told = null, k = keeper;
+      coach.t0 = null;
+      function say(hint) {
+        var m = el.querySelector('[data-msg]');
+        if (!hint) { m.style.opacity = 0; told = null; return; }
+        if (told === hint.id) return;
+        told = hint.id; m.textContent = hint.text; m.className = 'cp-msg' + (hint.warn ? ' warn' : ''); m.style.opacity = 1;
+        LS.coachVoice.tell(hint);
       }
       function onOrient(e) {
         var h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.alpha != null ? 360 - e.alpha : null);
-        if (h == null) return;
-        gotHeading = true;
-        if (rec) { sectors[Math.floor(((h % 360) + 360) % 360 / 15)] = 1; }
+        if (h != null) motion.heading = ((h % 360) + 360) % 360;
+        if (e.beta != null) { var side = window.innerWidth > window.innerHeight; motion.pitch = side ? null : e.beta - 90; }   /* upright: 0 = level, minus = down */
       }
       function onMotion(e) {
         var r = e.rotationRate; if (!r) return;
-        gyro = Math.max(gyro * 0.8, Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0));
+        motion.rate = Math.max(motion.rate * 0.85, Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0)); motion.seen = true;
       }
       window.addEventListener('deviceorientation', onOrient); window.addEventListener('devicemotion', onMotion);
-      cleanup.push(function () { window.removeEventListener('deviceorientation', onOrient); window.removeEventListener('devicemotion', onMotion); clearInterval(tick); });
-      function coverage() {
-        var n = Object.keys(sectors).length;
-        return gotHeading ? n / 24 : Math.min(1, keeper.frames.length / 150);
-      }
+      cleanup.push(function () { window.removeEventListener('deviceorientation', onOrient); window.removeEventListener('devicemotion', onMotion); clearInterval(tick); if (window.speechSynthesis) speechSynthesis.cancel(); });
       function updateHud(v) {
         var s = Math.round((Date.now() - t0) / 1000);
         el.querySelector('[data-time]').textContent = Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2);
-        el.querySelector('[data-count]').innerHTML = UI.icon('image') + keeper.frames.length;
-        var cov = coverage();
+        el.querySelector('[data-count]').innerHTML = UI.icon('image') + k.frames.length;
+        var cov = coach.coverage();
         el.querySelector('[data-cov]').textContent = Math.round(cov * 100) + '%';
-        el.querySelector('[data-ring]').firstChild.outerHTML = ringSvg(gotHeading ? Object.keys(sectors) : null, cov);
-        if (v) {
-          el.querySelector('[data-sharp]').style.width = Math.round(v.sharp * 100) + '%';
-          if (v.kept) { var f = el.querySelector('[data-frame]'); f.classList.add('flash'); setTimeout(function () { f.classList.remove('flash'); }, 120); }
-          if (gyro > 95) say('Slow down: turn more gently', true);
-          else if (v.dark && Date.now() - lastMsg > 4000) say('It\'s dark here. More light gives a better scan.', true);
-          else if (v.skip === 'blur' && Date.now() - lastMsg > 2500) say('Hold steady for a moment');
-          else if (v.skip === 'still' && Date.now() - lastMsg > 5000) say('Keep walking slowly');
-        }
+        el.querySelector('[data-ring]').firstChild.outerHTML = ringSvg(Object.keys(coach.sect), cov);
+        el.querySelector('[data-sharp]').style.width = Math.round(v.sharp * 100) + '%';
+        if (v.kept) { var f = el.querySelector('[data-frame]'); f.classList.add('flash'); setTimeout(function () { f.classList.remove('flash'); }, 120); }
+        var hint = coach.offer(v.gray, { t: Date.now(), bright: v.bright, skip: v.skip || '', kept: v.kept }, { rate: motion.seen ? motion.rate : 0, heading: motion.heading, pitch: motion.pitch });
+        if (part && hint && !hint.warn) hint = null;
+        say(hint || (part && k.frames.length >= part.b - part.a + 3 ? { id: 'part', text: 'That should do. Stop when you see the second picture\'s spot' } : null));
       }
       function start() {
         el.querySelector('[data-startbox]').remove();
@@ -236,12 +241,12 @@
           rec = true; t0 = Date.now(); b.classList.add('on'); b.setAttribute('aria-label', 'Stop');
           el.querySelector('[data-time]').classList.add('rec');
           if (navigator.vibrate) navigator.vibrate(30);
-          say('Walk slowly along the walls');
+          say({ id: 'go', text: part ? 'Walk on slowly from here' : 'Walk slowly along the walls' });
           tick = setInterval(function () {
             if (!video.videoWidth) return;
-            var v = keeper.offer(video, video.videoWidth, video.videoHeight, Date.now());
+            var v = k.offer(video, video.videoWidth, video.videoHeight, Date.now());
             updateHud(v);
-            if (keeper.frames.length >= MAX_FRAMES) { UI.toast('That\'s plenty of frames. Stopping here.'); finish(); }
+            if (k.frames.length >= MAX_FRAMES - (part ? part.main.frames.length : 0)) { UI.toast('That\'s plenty of frames. Stopping here.'); finish(); }
           }, 1000 / FPS);
         } else finish();
       }
@@ -249,25 +254,46 @@
         if (!rec) return;
         rec = false; clearInterval(tick);
         if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-        info = { seconds: Math.round((Date.now() - t0) / 1000), skipped: keeper.blurry + keeper.still, portrait: video.videoHeight > video.videoWidth,
-                 width: keeper.w, height: keeper.h, motion: !!gyro, coverage: gotHeading ? coverage() : null };
+        var secs = Math.round((Date.now() - t0) / 1000), tall = video.videoHeight > video.videoWidth;
         stop();
+        if (part) {
+          keeper = part.main;
+          if (k.frames.length < 3) UI.toast('That was too short to use. Your first walk is still here.');
+          else if (tall !== info.portrait) UI.toast('Hold the phone the same way as on the first walk. That part wasn\'t used.', 'error');
+          else { Array.prototype.splice.apply(keeper.frames, [part.a, part.b - part.a + 1].concat(k.frames)); keeper.coach.splice(part.a, part.b, coach); info.seconds += secs; info.skipped += k.blurry + k.still; UI.toast('Put in place of the weak part', 'ok'); }
+          review(); return;
+        }
+        k.coach = coach;
+        info = { seconds: secs, skipped: k.blurry + k.still, portrait: tall, width: k.w, height: k.h, motion: !!motion.seen };
         review();
       }
+      el.addEventListener('change', function (e) {
+        if (e.target.matches('[data-csound]')) { LS.coachVoice.set('sound', e.target.value); if (e.target.value) LS.coachVoice.tell({ text: 'This is how I sound', warn: false }); }
+        if (e.target.matches('[data-cbuzz]')) LS.coachVoice.set('buzz', e.target.checked ? '1' : '');
+      });
       el.addEventListener('click', function (e) {
         if (e.target.closest('[data-begin]')) start();
         else if (e.target.closest('[data-rec]')) toggle();
         else if (e.target.closest('[data-camx]')) {
-          if (keeper.frames.length > 5) { rec = false; clearInterval(tick); info = { seconds: Math.round((Date.now() - t0) / 1000), skipped: keeper.blurry + keeper.still, portrait: video.videoHeight > video.videoWidth, width: keeper.w, height: keeper.h }; stop(); review(); }
+          if (part) { stop(); keeper = part.main; review(); }
+          else if (k.frames.length > 5) finish();
           else { stop(); setup(); }
         }
       });
-      window.LS_CAPTURE = { toggle: toggle, keeper: keeper };  // for the automated tests
+      window.LS_CAPTURE = { toggle: toggle, keeper: k, coach: coach, motion: motion };  // for the automated tests
+    }
+    /* battery and room for the pictures, where the browser tells */
+    function phoneState(box) {
+      var words = ['A walk makes about 10 to 25 MB, kept in this tab until it is sent.'];
+      function show() { if (box) { box.textContent = words.join(' '); } }
+      show();
+      if (navigator.getBattery) navigator.getBattery().then(function (b) { var p = Math.round(b.level * 100); words.unshift(!b.charging && p <= 15 ? 'Your battery is at ' + p + '%. Plug in for a while first, or the walk may stop halfway.' : 'Battery: ' + p + '%.'); show(); }, function () {});
+      if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (q) { var free = (q.quota || 0) - (q.usage || 0); if (q.quota && free < 150e6) { words.push('This phone is nearly full, which can stop the browser halfway. Free up some space first.'); show(); } }, function () {});
     }
     function ringSvg(list, cov) {
       var r = 26, c = 2 * Math.PI * r, out = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="' + r + '" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="7"/>';
       if (list) {
-        list.forEach(function (k) { out += '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#8dbfa6" stroke-width="7" stroke-dasharray="' + (c / 24 - 1).toFixed(2) + ' ' + c.toFixed(2) + '" stroke-dashoffset="' + (-c * k / 24).toFixed(2) + '"/>'; });
+        list.forEach(function (k) { out += '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#8dbfa6" stroke-width="7" stroke-dasharray="' + (c / 12 - 1).toFixed(2) + ' ' + c.toFixed(2) + '" stroke-dashoffset="' + (-c * k / 12).toFixed(2) + '"/>'; });
       } else if (cov) {
         out += '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#8dbfa6" stroke-width="7" stroke-dasharray="' + (c * cov).toFixed(2) + ' ' + c.toFixed(2) + '"/>';
       }
@@ -277,7 +303,7 @@
     /* ------------------------------------------------ video file */
     function fromVideo(file) {
       readForm();
-      keeper = new Keeper();
+      keeper = new Keeper(); keeper.coach = new LS.Coach();
       var url = URL.createObjectURL(file), v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
       view.querySelector('.cp-wrap').innerHTML = '<div class="ui-card ui-narrow" style="margin:30px auto"><h2>Reading the video…</h2><p class="muted" data-vmsg>Taking about three sharp frames per second.</p>' +
@@ -296,7 +322,8 @@
             v.currentTime = t;
           }
           v.onseeked = function () {
-            keeper.offer(v, v.videoWidth, v.videoHeight, t * 1000 + 3000);
+            var got = keeper.offer(v, v.videoWidth, v.videoHeight, t * 1000 + 3000);
+            keeper.coach.offer(got.gray, { t: t * 1000 + 3000, bright: got.bright, skip: got.skip || '', kept: got.kept }, {});
             var bar = view.querySelector('[data-vbar]'), cnt = view.querySelector('[data-vcount]');
             if (bar) bar.style.width = Math.round(t / dur * 100) + '%';
             if (cnt) cnt.textContent = keeper.frames.length + ' frames kept · ' + (keeper.blurry + keeper.still) + ' skipped';
@@ -313,18 +340,30 @@
       var k = keeper, n = k.frames.length, enough = n >= 12;
       var show = [], every = Math.max(1, Math.ceil(n / 24));
       for (var i = 0; i < n; i += every) show.push(k.frames[i]);
-      view.innerHTML = '<div class="ui-wrap cp-wrap"><h1 style="margin:0">' + (enough ? 'Nice walk!' : 'A bit short') + '</h1>' +
-        '<p class="muted">' + (enough ? 'Check the frames, then send them to the scan computer.' : 'A room needs at least 12 sharp frames. Try a slower, longer walk.') + '</p>' +
+      var vd = k.coach ? k.coach.verdict() : { ok: true, weak: [], lines: [], title: 'Good to send', counts: {} }, w = vd.weak[0], canFix = w && !info.video && enough;
+      info.coach = vd.counts;
+      view.innerHTML = '<div class="ui-wrap cp-wrap"><h1 style="margin:0">' + (enough ? esc(vd.title) : 'Too short') + '</h1>' +
+        '<p class="muted">' + (!enough ? 'A room needs at least 12 sharp frames. Try a slower, longer walk.' : vd.ok ? 'The coach found nothing to walk again. This is our estimate from the pictures; the 3D room can still surprise.' :
+          'This is our estimate from the pictures. Fixing it now saves you the wait for a room with a hole in it, but you can always send it as it is.') + '</p>' +
+        (enough ? '<div class="cp-verdict ' + (vd.ok ? 'good' : 'again') + '">' + (vd.lines.length ? '<ul>' + vd.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p>Good pace, enough light and the pictures overlap all the way round.</p>') +
+          (canFix ? '<button type="button" class="ui-btn primary" data-part>' + UI.icon('camera') + 'Walk this part again</button>' : w && info.video ? '<p class="small">Film that part again more slowly and upload the new video, or send this one.</p>' : '') + '</div>' : '') +
         '<div class="cp-sum"><div><b>' + n + '</b><span>sharp frames</span></div><div><b>' + (info.seconds || 0) + 's</b><span>' + (info.video ? 'video' : 'walk') + '</span></div>' +
         '<div><b>' + ((info.skipped) || 0) + '</b><span>skipped (blurry or still)</span></div></div>' +
-        (info.coverage != null && info.coverage < 0.6 && enough ? '<div class="ui-note cp-note" style="margin-bottom:14px">' + UI.icon('info') + '<div>You faced about ' + Math.round(info.coverage * 100) + '% of the directions. Parts of the room may be missing; that\'s fine for a corner or a wall.</div></div>' : '') +
         (n ? '<div class="ui-card"><div class="cp-film">' + show.map(function (f) { return '<img alt="" src="' + f + '">'; }).join('') + '</div></div>' : '') +
         '<form class="ui-card cp-form" data-final style="margin-top:14px"><label class="ui-field"><span>Room name</span><input type="text" name="title" maxlength="80" value="' + esc(opts.title) + '" placeholder="' + esc(LS.ROOMS[opts.room]) + '"></label>' +
         '<label class="ui-field"><span>Quality</span><select name="quality">' + QUALITY.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === opts.quality ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></label>' +
         '<div class="cp-go wide"><button type="button" class="ui-btn ghost" data-discard>' + UI.icon('trash') + 'Discard</button>' +
         '<button type="button" class="ui-btn" data-again>' + UI.icon('camera') + 'Scan again</button>' +
-        (enough ? '<button class="ui-btn primary lg" type="submit">' + UI.icon('upload') + 'Send for 3D</button>' : '') + '</div>' +
+        (enough ? '<button class="ui-btn' + (canFix ? '' : ' primary') + ' lg" type="submit">' + UI.icon('upload') + (vd.ok ? 'Send for 3D' : 'Send it as it is') + '</button>' : '') + '</div>' +
+        '<p class="small muted wide" data-est aria-live="polite"></p>' +
         '<div class="wide" data-progress hidden><div class="cp-up"><i data-upbar></i></div><p class="small muted" data-uptext></p></div></form></div>';
+      if (enough) estimate(n);
+    }
+    /* how long it will take and what it costs, from the station's own finished scans */
+    function estimate(n) {
+      var f = view.querySelector('[data-setup], [data-final]'), box = f && f.querySelector('[data-est]'); if (!box) return;
+      var v = UI.formData(f);
+      UI.apiQuiet('scan_estimate', n, v.quality || opts.quality, opts.mesh).then(function (r) { box.textContent = (f.matches('[data-setup]') ? 'For a walk of a minute or so: ' : '') + LS.estimateText(r.estimate); }, function () { box.textContent = ''; });
     }
     function upload(form) {
       var v = UI.formData(form), k = keeper, n = k.frames.length, sent = 0, scan = null;
@@ -495,6 +534,7 @@
         UI.confirm({ title: 'Discard this walk?', text: 'The frames are thrown away.', ok: 'Discard', danger: true }).then(function (y) { if (y) { keeper = null; setup(); } });
       }
       if (e.target.closest('[data-again]')) { keeper = null; method = 'camera'; setup(); openCamera(); }
+      if (e.target.closest('[data-part]') && keeper) { var wk = keeper.coach.verdict().weak[0]; readFinal(); openCamera({ a: wk.a, b: wk.b, main: keeper }); }
     });
     view.addEventListener('change', function (e) {
       if (e.target.matches('[data-videofile]') && e.target.files[0]) fromVideo(e.target.files[0]);
@@ -549,7 +589,7 @@
   UI.page('studio', { title: 'Studio', auth: 'user' }, function (view, ctx) {
     var id = ctx.args[0], scan = null, V = null, alive = true, tool = 'nav', dirty = false, scaleSource = 'estimated';
     var undo = [], redo = [], log = [], annotations = [], path = [], picks = [], drag = null, colorBase = null, turnDeg = 0;
-    var extras = { measures: [], fits: [] };  /* saved measurements + furniture boxes: moved with every edit, saved with the version */
+    var extras = { measures: [], fits: [], doors: [], marks: [] };  /* saved measurements + furniture boxes: moved with every edit, saved with the version */
     view.innerHTML = '<div class="ui-wrap"><div class="ui-skel" style="height:70vh"></div></div>';
 
     /* -------------------------------------------- geometry helpers (each layer: {geom, obj}) */
@@ -637,6 +677,8 @@
       (extras.measures || []).forEach(function (ms) {
         ['a', 'b'].forEach(function (key) { v.set(ms[key][0], ms[key][1], ms[key][2]).applyMatrix4(m); ms[key] = [r4(v.x), r4(v.y), r4(v.z)]; });
       });
+      (extras.doors || []).forEach(function (d) { ['a', 'b'].forEach(function (q) { if (d[q]) { var w = new THREE.Vector3(d[q][0], d[q][1], d[q][2]).applyMatrix4(m); d[q] = [w.x, w.y, w.z]; } }); });
+      (extras.marks || []).forEach(function (k) { var w = new THREE.Vector3(k.p[0], k.p[1], k.p[2]).applyMatrix4(m); k.p = [w.x, w.y, w.z]; k.r *= m.getMaxScaleOnAxis(); });   /* blurred spots stay on what they hide */
       (extras.fits || []).forEach(function (f) {  /* boxes keep their real size; their spot and turn follow the room */
         v.set(f.x, 0, f.z).applyMatrix4(m); f.x = r4(v.x); f.z = r4(v.z);
         var a = (f.a || 0) * Math.PI / 180, d = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)).applyMatrix3(nm);
@@ -1036,7 +1078,7 @@
           }).then(function (r) {
             m.close(); dirty = false; scan = r.scan; drawSide();
             UI.toast('Saved as version ' + r.scan.model.n, 'ok');
-            try { UI.apiQuiet('set_thumb', scan.id, V.snapshot(640, 480, true)).catch(function () {}); } catch (err) {}
+            try { V.blur(extras.marks || []); var pic = V.snapshot(640, 480, true); V.blur([]); UI.apiQuiet('set_thumb', scan.id, pic, scan.blur.key).catch(function () {}); } catch (err) {}
           }, function (err) { txt.textContent = err.message; f.querySelector('[type=submit]').disabled = false; });
       });
     }
@@ -1140,7 +1182,8 @@
         annotations = JSON.parse(JSON.stringify(scan.annotations || []));
         path = JSON.parse(JSON.stringify(scan.path || []));
         scaleSource = scan.scale_source || 'estimated';
-        extras = { measures: JSON.parse(JSON.stringify(scan.measures || [])), fits: JSON.parse(JSON.stringify(scan.fits || [])) };
+        extras = { measures: JSON.parse(JSON.stringify(scan.measures || [])), fits: JSON.parse(JSON.stringify(scan.fits || [])), doors: JSON.parse(JSON.stringify(scan.doors || [])), marks: JSON.parse(JSON.stringify((scan.blur && scan.blur.marks) || [])) };
+        if (scan.blur && scan.blur.state === 'redo') delete extras.marks;   /* not looked at yet: that doesn't change by editing */
         drawShell();
         return LS.open(view.querySelector('[data-view]'), scan, { extras: false }).then(function (v) {
           if (!alive) { v.dispose(); return; }

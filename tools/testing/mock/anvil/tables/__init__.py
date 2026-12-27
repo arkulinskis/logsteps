@@ -39,6 +39,10 @@ class TableError(Exception):
     pass
 
 
+class TransactionConflict(TableError):
+    """Raised by real Anvil when two transactions touch the same rows (it then runs the later one again)."""
+
+
 class NoSuchColumnError(KeyError):
     pass
 

@@ -15,6 +15,7 @@ import anvil.server
 import anvil.tables as tables
 from anvil.tables import app_tables
 
+from . import Privacy
 from . import Scans
 from . import seo_routes
 
@@ -27,7 +28,7 @@ def _shared(token, what):
     if not isinstance(token, str) or not 6 <= len(token) <= 40:
         return None
     s = app_tables.scans.get(token=token)
-    if s is None or s["status"] != "ready" or s["visibility"] not in ("link", "public") or not Scans.share_of(s)[what]:
+    if s is None or s["status"] != "ready" or s["visibility"] not in ("link", "public") or not Scans.share_of(s)[what] or not Privacy.visible(s):
         return None
     return s
 
@@ -119,7 +120,7 @@ _kit_sitemap = seo_routes.sitemap_xml
 def sitemap_xml(o):
     rows = []
     for s in app_tables.scans.search(tables.order_by("updated", ascending=False), visibility="public", status="ready"):
-        if not s["is_demo"] and Scans.share_of(s)["search"]:
+        if not s["is_demo"] and Privacy.visible(s) and Scans.share_of(s)["search"]:
             rows.append("<url><loc>%s/rooms/%s</loc><lastmod>%s</lastmod><priority>0.5</priority></url>"
                         % (html.escape(o), html.escape(s["token"]), s["updated"].date().isoformat()))
         if len(rows) >= 2000:

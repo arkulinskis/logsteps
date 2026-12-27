@@ -164,7 +164,8 @@
      LS.mountView(viewEl, barEl, scanJson, optsJson, hooks) loads the room into viewEl (LS.open) and draws the standard
      control bar into barEl (LS.controls). Returns a handle at once; the model loads in the background.
      opts: {autoRotate, canEdit, keepHint}. hooks (Python functions): ready(), pick(pointJson or ''),
-     measured(action 'save' | 'fix', measureJson), fit() (the Fit button), fits(keptBoxesJson) (owners), units(u). */
+     measured(action 'save' | 'fix', measureJson), fit() (the Fit button), fits(op 'put' | 'del', boxJson) (owners),
+     way(boxJson) ("does it get in?"), units(u). */
   LS.mountView = function (viewEl, barEl, scanJson, optsJson, hooks) {
     var scan = typeof scanJson === 'string' ? JSON.parse(scanJson) : scanJson;
     var opts = optsJson ? JSON.parse(optsJson) : {};
@@ -177,7 +178,7 @@
       h.v = null;
     };
     h.ready = function () { return !!h.v; };
-    LS.open(viewEl, scan, {}).then(function (v) {
+    LS.open(viewEl, scan, { blur: opts.blur }).then(function (v) {
       if (h.dead) { v.dispose(); return; }
       h.v = v;
       if (opts.autoRotate) {
@@ -187,7 +188,8 @@
       h.ctl = LS.controls(barEl, v, scan, {
         onMeasured: opts.canEdit && hooks.measured ? function (action, json) { hooks.measured(action, json); } : null,
         onFit: hooks.fit ? function () { hooks.fit(); } : null,
-        onFits: opts.canEdit && hooks.fits ? function (json) { hooks.fits(json); } : null,
+        onFits: opts.canEdit && hooks.fits ? function (op, json) { hooks.fits(op, json); } : null,
+        onWay: hooks.way ? function (json) { hooks.way(json); } : null,
         keepHint: opts.keepHint || ''
       });
       h.unsub = LS.onUnits(function (u) { if (hooks.units) hooks.units(u); });
@@ -210,6 +212,10 @@
     h.setScale = function (k) { if (h.v) h.v.setScale(+k || 1); };
     h.addFit = function (json) { if (!h.v) return false; h.v.addFit(JSON.parse(json)); return true; };
     h.setFits = function (json) { if (h.v) h.v.setFits(JSON.parse(json || '[]')); };
+    h.setDoors = function (json) { if (h.v) { h.v.setDoors(JSON.parse(json || '[]')); if (h.v.sel && h.ctl) h.ctl.drawFitBar(h.v.sel); } };
+    h.blur = function (json) { if (h.v) h.v.blur(JSON.parse(json || '[]')); };
+    h.marks = function (json, sel) { if (h.v) h.v.showMarks(JSON.parse(json || '[]'), sel); };
+    h.k = function () { return h.v ? h.v.k : 1; };
     h.getFits = function (keptOnly) { return JSON.stringify(h.v ? h.v.getFits(!!keptOnly) : []); };
     /* measuring mode on (the "Fix the size" button on the scan page) */
     h.measure = function () { if (!h.v || !h.ctl) return false; h.ctl.measuring(true); return true; };

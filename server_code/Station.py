@@ -19,6 +19,7 @@ import anvil.tables as tables
 from anvil.tables import app_tables
 
 from . import common as C
+from . import Estimates
 from . import Scans
 
 STALE_MINUTES = 30
@@ -197,6 +198,7 @@ def done(token, **ignored):
         ms = 0
     s.update(status="ready", stage="", progress=1, error="", path=Scans.clean_path(b.get("path")), thumb=None,
              scale_source="estimated" if b.get("scale_source") != "calibrated" else "calibrated", process_ms=ms, updated=C.now())
+    Estimates.remember(s, ms, b.get("model"))
     return _json({"ok": True})
 
 

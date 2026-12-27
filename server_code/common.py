@@ -11,7 +11,7 @@ import re
 
 import anvil.server
 import anvil.users
-from anvil.tables import app_tables
+from anvil.tables import TransactionConflict, app_tables
 
 
 def now():
@@ -88,6 +88,8 @@ def row_by_id(table, row_id):
         return None
     try:
         return table.get_by_id(row_id)
+    except TransactionConflict:
+        raise  # swallowed here, one of two saves at the same moment would be lost
     except Exception:
         return None
 
@@ -188,6 +190,67 @@ def b64bytes(s, limit):
 
 def blob(content_type, data, name):
     return anvil.BlobMedia(content_type, data, name=name)
+
+
+NEEDS_EXTRAS = "This needs a quick update in the Anvil editor first (accept the new extras column). Please try again later."
+
+
+def extras_of(row):
+    """scans.extras ({measures, fits, doors, blur, share}), or {} (also before the user accepts the column in the Anvil editor)."""
+    try:
+        x = row["extras"]
+    except TransactionConflict:
+        raise
+    except Exception as e:  # column not created yet; printed so a real read error is traceable
+        print("extras not read: %r" % (e,))
+        return {}
+    return dict(x) if isinstance(x, dict) else {}
+
+
+def set_extras(row, **parts):
+    """Merge parts into scans.extras. False while the column doesn't exist yet (Schema Mismatch not accepted).
+    Call it inside @tables.in_transaction: it reads the whole column and writes it back."""
+    x = extras_of(row)
+    x.update(parts)
+    try:
+        row["extras"] = x
+        return True
+    except TransactionConflict:
+        raise
+    except Exception as e:
+        print("extras not saved: %r" % (e,))
+        return False
+
+
+def item_id(value, i):
+    """The id of an entry in a list kept in extras. Entries from before ids existed are "o<place>" until the next save."""
+    return value if isinstance(value, str) and re.match(r"^[A-Za-z0-9]{1,16}$", value) else "o%d" % i
+
+
+def web_link(value):
+    """An https address a visitor may press, or None. No scripts, no user names in it, no odd characters."""
+    from urllib.parse import urlsplit
+    s = str(value or "").strip()
+    if not s or len(s) > 400 or re.search(r"[\s<>\"'`\\\\{}|^\x00-\x1f\x7f]", s):
+        return None
+    if "://" not in s and re.match(r"^[\w-]+(\.[\w-]+)+([/?#]|$)", s):
+        s = "https://" + s
+    try:
+        u = urlsplit(s)
+        port = u.port
+    except ValueError:
+        return None
+    host = u.hostname or ""
+    if u.scheme != "https" or u.username or u.password or "@" in u.netloc or port not in (None, 443):
+        return None
+    if not re.match(r"^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$", host):
+        return None
+    return s
+
+
+def lock(user):
+    """Inside a transaction: makes two calls of the same member wait for each other (limits like "one for free")."""
+    user["last_seen"] = now()
 
 
 def stamp(dt_value):

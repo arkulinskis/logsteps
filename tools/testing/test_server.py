@@ -267,7 +267,7 @@ d = ok(call("update_scan", sc["id"], {"title": "Front room", "room": "living", "
 assert d["title"] == "Front room" and d["notes"] == "Line one\n\nLine two" and d["visibility"] == "link"
 ann = ok(call("save_annotations", sc["id"], [{"p": [1, 2, 3], "label": "Sofa", "color": "gold"}, {"p": [1, 2], "label": "bad"},
                                              {"p": [0, 0, 0], "label": ""}, "junk"]))
-assert ann["annotations"] == [{"p": [1.0, 2.0, 3.0], "label": "Sofa", "note": "", "color": "gold"}]
+assert ann["annotations"] == [{"id": "o0", "p": [1.0, 2.0, 3.0], "label": "Sofa", "note": "", "color": "gold"}]
 th = base64.b64encode(b"\x89PNG\r\n" + b"0" * 100).decode()
 assert ok(call("set_thumb", sc["id"], "data:image/png;base64," + th))["thumb"].startswith("_/api/file/")
 bad(call("set_thumb", sc["id"], base64.b64encode(b"<svg>").decode()))
@@ -439,8 +439,162 @@ assert "Secret loft" not in page(r1["token"]) and Previews.room_page(r1["token"]
 ok(call("delete_scan", r2.get_id()))
 assert not T.compares.search() and len(call("get_home", hid)["home"]["rooms"]) == 1, "a deleted room leaves its home and pairs"
 
+# ---------------------------------------------------------------- round 2: blur, package, list entries, card, inventory, estimates
+import struct as _st
+import base64 as _b
+from app import Estimates, Scans  # noqa: E402
+from app import common as C  # noqa: E402
+def ply(pts):
+    h = ("ply\nformat binary_little_endian 1.0\nelement vertex %d\nproperty float x\nproperty float y\nproperty float z\n"
+         "property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n" % len(pts)).encode()
+    return h + b"".join(_st.pack("<fffBBB", *p) for p in pts)
+def colours(data):
+    body = data[data.index(b"end_header") + 11:]
+    return [r[3:] for r in _st.iter_unpack("<fffBBB", body)]
+SECRET = [(1 + i * .004, 1.5, 1 + j * .004, 255 * ((i + j) % 2), 0, 255 * (i % 2)) for i in range(20) for j in range(20)]
+WALL = [(-2 + i * .05, .5, -2, 10, 200, 30) for i in range(80)]
+RAW = ply(SECRET + WALL)
+def model(owner, title):
+    s = T.scans.add_row(owner=owner, title=title, room="living", notes="My private words", status="ready", stage="", progress=1, visibility="private",
+                        token=C.new_token(), source="import", settings={}, created=C.now(), updated=C.now(), frame_count=2, views=0, hearts=0,
+                        annotations=[], scale_source="import", is_demo=False)
+    Scans.add_version(s, owner, "import", "x", cloud=C.blob("application/octet-stream", RAW, "cloud.ply"), stats={"points": 480, "size": [4, 3, 3]})
+    return s
+def get(url):
+    pth, q_ = url[len("_/api"):].split("?")
+    code, res = run("GET", pth, {}, None, dict(x.split("=", 1) for x in q_.split("&")))[:2]
+    return code, res
+def raw(url):
+    r_ = get(url)
+    return r_[0], (r_[1] if isinstance(r_[1], bytes) else r_[1].get_bytes() if hasattr(r_[1], "get_bytes") else str(r_[1]).encode())
+JPG = "data:image/jpeg;base64," + _b.b64encode(b"\xff\xd8" + b"x" * 50).decode()
+as_user(ana)
+room = model(ana, "Blur room"); rid = room.get_id()
+T.scan_frames.add_row(scan=room, idx=0, image=C.blob("image/jpeg", b"\xff\xd8orig0", "f"), is_demo=False)
+T.scan_frames.add_row(scan=room, idx=1, image=C.blob("image/jpeg", b"\xff\xd8orig1", "f"), is_demo=False)
+room["cover"] = T.scan_frames.get(scan=room, idx=0)["image"]
+MARK = {"id": "m1", "p": [1.04, 1.5, 1.04], "r": .2, "kind": "paper"}
+bl = ok(call("change_mark", rid, "put", MARK))["blur"]
+assert bl["state"] == "ok" and bl["key"]
+ok(call("update_scan", rid, {"visibility": "link"}))
+bad(call("update_scan", rid, {"share": {"footage": True}}), "camera pictures need a look first")
+bad(call("pictures_done", rid))
+ok(call("look_pictures", rid, [{"i": 0, "look": "out"}, {"i": 1, "look": "safe", "image": JPG}]))
+ok(call("pictures_done", rid)); ok(call("update_scan", rid, {"share": {"footage": True}}))
+as_user(None)
+sh = ok(call("get_shared", room["token"]))["scan"]
+assert sh["cover"] is None and "blur" not in sh, "visitors never get the untouched cover or the list of marks"
+code, seen_ply = raw(sh["model"]["cloud"])
+assert code == 200 and seen_ply != RAW and len(seen_ply) == len(RAW)
+cs = colours(seen_ply)
+assert len(set(cs[:400])) <= 27 and cs[400:] == [(10, 200, 30)] * 80, "smeared inside, untouched outside"
+tick = sh["model"]["cloud"].split("t=")[1].split("&")[0]
+base = "_/api/file/%s/" % room["token"]
+for u in ("cloud?t=%s", "cloud?t=%s&v=1", "cloud?t=%s&v=1&b=guess"):
+    assert raw(base + u % tick)[1] == seen_ply, "no address gives the original"
+assert raw(base + "cover?t=" + tick)[0] != 200 and raw(base + "frame?i=0&t=" + tick)[0] == 404
+assert b"orig" not in raw(base + "frame?i=1&t=" + tick)[1]
+for t_ in ("", "x", C.ticket("other", "o"), tick[:-2] + "aa"):
+    assert raw(base + "cloud?t=" + t_)[0] == 403
+as_user(bob)
+for f_, a_ in (("change_mark", (rid, "put", MARK)), ("looked_at_room", (rid, 1)), ("get_pictures", (rid,)), ("look_pictures", (rid, [])), ("pictures_done", (rid,)),
+               ("make_safe_copies", (rid,)), ("change_list", (rid, "fits", "put", {"w": 1, "d": 1, "h": 1})), ("get_pack", (rid,)), ("make_pack", (rid,)), ("get_things", (rid,))):
+    bad(call(f_, *a_), f_ + " refuses a stranger")
+copy = ok(call("remix", room["token"]))
+cid = copy.get("scan_id") or copy["id"]
+cp = T.scans.get_by_id(cid)
+assert cp["current"]["cloud"].get_bytes() == seen_ply and cp["cover"] is None and not (cp["extras"] or {}).get("blur"), "a copy starts from what visitors see"
+as_user(ana)
+# a new version without a look: closed everywhere until the owner checks it
+Scans.add_version(room, ana, "studio", "cut", cloud=C.blob("application/octet-stream", RAW, "cloud.ply"), stats={"points": 480, "size": [4, 3, 3]})
+as_user(None)
+bad(call("get_shared", room["token"])); assert raw(base + "cloud?t=" + tick)[0] == 403
+as_user(ana)
+bad(call("looked_at_room", rid, 1)); ok(call("looked_at_room", rid, 2))
+as_user(None); ok(call("get_shared", room["token"])); as_user(ana)
+ok(call("set_current_version", rid, 1)); ok(call("change_mark", rid, "put", MARK))
+# lists: one entry at a time
+a1 = ok(call("change_list", rid, "doors", "put", {"kind": "door", "w": .8, "h": 2.0, "label": "Front door"}))["items"]
+a2 = ok(call("change_list", rid, "doors", "put", {"kind": "turn", "w": 1.0, "w2": .9}))["items"]
+assert len(a2) == 2 and a2[0]["id"] == a1[0]["id"]
+assert len(ok(call("change_list", rid, "doors", "put", dict(a1[0], w=.82)))["items"]) == 2 and len(ok(call("change_list", rid, "doors", "del", {"id": a1[0]["id"]}))["items"]) == 1
+bad(call("change_list", rid, "doors", "put", {"kind": "turn", "w": 1.0})); bad(call("change_list", rid, "share", "put", {}))
+ok(call("save_measures", rid, [{"a": [0, 0, 0], "b": [1, 0, 0], "label": "Old tab"}]))
+assert len(ok(call("change_list", rid, "measures", "put", {"a": [0, 0, 0], "b": [0, 0, 2], "label": "Wall"}))["items"]) == 2, "entries from before ids stay"
+# the package
+pk = ok(call("make_pack", rid))["pack"]; pid = pk["id"]
+key = call("get_pack", rid)["scan"]["blur"]["key"]
+bad(call("update_pack", pid, {"shared": True}), "no pictures yet")
+bad(call("save_pack_picture", pid, 0, JPG, "x", 1, "wrong"), "a picture without today's blur is refused")
+pk = ok(call("save_pack_picture", pid, 0, JPG, "The room", 1, key))["pack"]
+bad(call("update_pack", pid, {"shared": True}), "nobody looked at it")
+bad(call("update_pack", pid, {"looked": {"i": 0, "h": "old"}}))
+h_ = pk["pictures"][0]["url"].split("h=")[1]
+pk = ok(call("update_pack", pid, {"looked": {"i": 0, "h": h_}, "shared": True, "notes": "Bright"}))["pack"]
+ok(call("update_scan", rid, {"visibility": "private"}))
+as_user(None)
+bad(call("get_shared", room["token"]))
+vis = ok(call("get_shared_pack", pk["token"]))["pack"]
+txt = json.dumps(vis, default=str)
+assert "My private words" not in txt and "Old tab" not in txt and "Front door" not in txt and "problem" not in vis and rid not in txt
+assert raw(vis["pictures"][0]["url"])[0] == 200 and raw(vis["scan"]["model"]["cloud"])[1] == seen_ply
+as_user(bob)
+for f_, a_ in (("update_pack", (pid, {"title": "Mine"})), ("save_pack_picture", (pid, 0, JPG, "", 1, key))):
+    bad(call(f_, *a_), f_ + " refuses a stranger")
+call("delete_pack", pid); assert T.packs.get(token=pk["token"]) is not None
+as_user(ana)
+ok(call("change_mark", rid, "put", {"p": [0, 0, 0], "r": .3, "kind": "face"}))
+as_user(None)
+bad(call("get_shared_pack", pk["token"]), "a new blurred spot closes the package"); assert raw(vis["pictures"][0]["url"])[0] == 403 and raw(vis["scan"]["model"]["cloud"])[0] == 403
+as_user(ana)
+other = model(ana, "Second room")
+from app import Lifetime  # noqa: E402
+_u, Lifetime.unlocked = Lifetime.unlocked, lambda *a, **k: False
+r_ = call("make_pack", other.get_id()); assert not r_["ok"] and r_["locked"], "the first package is free, the next one isn't"
+# the card
+ok(call("save_brand", {"name": "Ana Homes", "line": "", "photo": JPG, "phone": "+1 514 555 0100"}))
+bad(call("save_brand", {"name": "Ana", "phone": "javascript:1"}))
+for link in ("http://x.com/a", "javascript:alert(1)", "https://user:pw@x.com", "https://x.com/<script>", "https://1.2.3.4/x", "https://x.com:8443/", "data:text/html,x", "//x.com"):
+    bad(call("update_scan", rid, {"share": {"listing": link}}), link)
+ok(call("update_scan", rid, {"visibility": "link", "share": {"agent": True, "listing": "www.example.com/home/12"}}))
+r_ = call("update_scan", other.get_id(), {"share": {"agent": True}}); assert not r_["ok"] and r_["locked"]
+as_user(None)
+ag = ok(call("get_shared", room["token"]))["scan"]["agent"]
+assert ag["listing"] == "https://www.example.com/home/12" and ag["host"] == "example.com" and ag["phone"]
+as_user(ana)
+ok(call("update_scan", rid, {"share": {"agent": False}})); as_user(None); assert ok(call("get_shared", room["token"]))["scan"]["agent"] is None
+Lifetime.unlocked = _u
+# the inventory
+as_user(ana)
+PDF = "data:application/pdf;base64," + _b.b64encode(b"%PDF-1.4 x").decode()
+th = ok(call("save_thing", None, {"name": "Piano", "value": "4500", "currency": "cad", "serial": "SN-SECRET", "bought": "2024-02-29", "scan": rid, "p": [1, 1, 1],
+                                  "photo": JPG, "receipt": {"data": PDF, "name": "r.pdf"}}))["thing"]
+assert th["value"] == 4500 and th["currency"] == "CAD" and th["bought"] == "2024-02-29" and raw(th["receipt"])[0] == 200
+bad(call("save_thing", None, {"name": ""})); bad(call("save_thing", th["id"], {"value": "-3"})); bad(call("save_thing", th["id"], {"receipt": {"data": JPG.replace("/9h", "PHN"), "name": "x.html"}}))
+as_user(bob)
+bad(call("save_thing", th["id"], {"name": "Mine"})); bad(call("save_thing", None, {"name": "x", "scan": rid})); call("delete_thing", th["id"])
+assert len(T.things.search()) == 1 and call("get_things")["things"] == []
+as_user(None)
+tok_t = T.things.search()[0]["token"]
+for t_ in ("", C.ticket("thing" + tok_t, "s"), C.ticket(tok_t, "o")):
+    assert raw("_/api/thing/%s/receipt?t=%s" % (tok_t, t_))[0] == 403
+assert "SN-SECRET" not in json.dumps([call("get_shared", room["token"]), call("list_explore"), call("get_plan", room["token"])], default=str)
+as_user(ana)
+ok(call("delete_scan", rid))
+left = call("get_things")["things"][0]
+assert left["place"] == "Blur room" and left["scan"] is None and not T.packs.search() and not T.pack_pics.search(), "the list outlives the room, the package doesn't"
+# estimates
+log = [{"f": 100, "q": "balanced", "m": True, "ms": 100000 * k_} for k_ in (1, 2)]
+C.set_setting("station_times", log)
+e_ = ok(call("scan_estimate", 200, "balanced", True))["estimate"]
+assert e_["own"] is None and e_["jobs"] == 2 and e_["cost"] == 0, "two jobs are not enough"
+C.set_setting("station_times", log + [{"f": 100, "q": "balanced", "m": True, "ms": 150000}])
+e_ = ok(call("scan_estimate", 200, "balanced", True))["estimate"]
+assert e_["own"] == [180000, 460000] and call("scan_estimate", 200, "detailed", True)["estimate"]["own"] is None
+n_ = len(C.get_setting("station_times")); Estimates.remember(other, 9e5, "fake"); assert len(C.get_setting("station_times")) == n_
+
 PUBLIC = {"log_client_error", "session_ping", "get_me", "submit_feedback", "get_shared", "list_explore", "legal_state", "legal_accept", "lifetime_status", "lifetime_confirm",
-          "get_plan", "get_example", "get_shared_home", "get_home_room", "get_shared_compare"}
+          "get_plan", "get_example", "get_shared_home", "get_home_room", "get_shared_compare", "get_shared_pack"}
 for name, (f, need) in sorted(anvil.server.CALLABLES.items()):
     if name in PUBLIC:
         continue

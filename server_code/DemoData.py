@@ -10,6 +10,7 @@ have something to show on day one. Samples belong to the member (not demo rows):
 """
 import datetime as dt
 
+import anvil.tables as tables
 from anvil.tables import app_tables
 
 from . import common as C
@@ -42,6 +43,8 @@ DEMO_SCANS = {
 DEMO_EXTRAS = {
     "loft": {"measures": [{"a": [-3.05, 1.2, -2.4], "b": [-3.05, 1.2, 2.4], "label": "Brick wall"},
                           {"a": [-1.98, 1.65, -2.37], "b": [0.74, 1.65, -2.37], "label": "Window"}],
+             "doors": [{"id": "d1", "kind": "door", "label": "Loft door", "w": 0.9, "h": 2.03, "a": None, "b": None},
+                       {"id": "d2", "kind": "turn", "label": "Turn on the landing", "w": 1.1, "h": 2.4, "w2": 1.0, "a": None, "b": None}],
              "fits": [{"label": "New sofa", "w": 2.3, "d": 0.95, "h": 0.85, "x": 1.75, "z": -0.75, "a": 90}]},
 }
 HEARTS = {"loft": ["theo", "ines", "kofi"], "kitchen": ["maya", "ines"], "office": ["maya"], "gallery": ["theo", "ines", "kofi", "maya"]}
@@ -56,6 +59,12 @@ def state():
 def ensure_loaded():
     """Call from the app's main data callables: loads the demo once, unless an admin removed it."""
     if state() == "never":
+        _first_load()
+
+
+@tables.in_transaction
+def _first_load():
+    if state() == "never":   # two first visits at the same moment: the second one finds it done
         load()
 
 
@@ -100,8 +109,11 @@ def load():
     return counts()
 
 
+@tables.in_transaction
 def give_sample(user):
-    """One private sample scan for a new member (only once)."""
+    """One private sample scan for a new member (only once, also when two pages open at the same moment)."""
+    if user["samples_given"]:
+        return None
     user["samples_given"] = True
     info = DemoScenes.SCENES["loft"]
     return _add_scan(user, "loft", "Sample: " + info["title"], "A sample scan to explore. Try Replay, Measure and the Studio; "
